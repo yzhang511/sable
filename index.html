@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <title>SABLE: Sparse-View Interpretable 3D Animal Behavior Representations</title>
+  <meta name="description" content="SABLE (Sparse-view Animal Behavior Latent Embeddings) reconstructs 3D animal behavior from just two camera views without 3D labels, and uses it to encode and decode neural activity.">
+  <meta property="og:title" content="SABLE: Sparse-View Interpretable 3D Animal Behavior Representations for Neural Encoding and Decoding">
+  <meta property="og:description" content="3D animal behavior from two camera views, linked to neural activity.">
+  <meta property="og:image" content="static/images/og.jpg">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="static/images/favicon.svg?v=1" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="static/style.css?v=1">
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="hero-brand">
+      <svg class="hero-mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="#B9A6FF"><circle cx="24" cy="9" r="2.4"/><circle cx="13" cy="15" r="2"/><circle cx="35" cy="15" r="2"/><circle cx="24" cy="20" r="2.8"/><circle cx="8" cy="26" r="1.6"/><circle cx="17" cy="27" r="2.4"/><circle cx="31" cy="27" r="2.4"/><circle cx="40" cy="26" r="1.6"/><circle cx="24" cy="32" r="2.4"/><circle cx="13" cy="37" r="1.8"/><circle cx="35" cy="37" r="1.8"/><circle cx="24" cy="42" r="1.6"/></g><g fill="#D27C30"><circle cx="24" cy="20" r="1.1"/><circle cx="17" cy="27" r="0.9"/><circle cx="31" cy="27" r="0.9"/></g></svg>
+      <h1>SABLE</h1>
+    </div>
+    <p class="subtitle">Sparse-View Interpretable 3D Animal Behavior Representations for Neural Encoding and Decoding</p>
+    <div class="venue">arXiv 2026</div>
+
+    <p class="authors">
+      <span class="author"><strong>Xinming Dai</strong><sup>1,*</sup>,</span>
+      <span class="author"><strong>Qihang Jin</strong><sup>2,*</sup>,</span>
+      <span class="author"><strong>Jiaying Zhang</strong><sup>1,*</sup>,</span>
+      <span class="author">Tianshu Tan<sup>3</sup>,</span>
+      <span class="author">Baiyuan Chen<sup>4</sup>,</span>
+      <span class="author">Hanrui Lyu<sup>5</sup>,</span>
+      <span class="author">Lenny Aharon<sup>1</sup>,</span>
+      <span class="author">Kyle Daruwalla<sup>6</sup>,</span>
+      <span class="author">Xun Helen Hou<sup>6</sup>,</span>
+      <span class="author">Matthew R. Whiteway<sup>1</sup>,</span>
+      <span class="author">Liam Paninski<sup>1,†</sup>,</span>
+      <span class="author">Yizi Zhang<sup>1,†</sup></span>
+    </p>
+    <p class="affils">
+      <span class="affil"><sup>1</sup>Columbia University</span>
+      <span class="affil"><sup>2</sup>University of Science and Technology of China</span>
+      <span class="affil"><sup>3</sup>Harvard University</span>
+      <span class="affil"><sup>4</sup>University of Cambridge</span>
+      <span class="affil"><sup>5</sup>Northwestern University</span>
+      <span class="affil"><sup>6</sup>Cold Spring Harbor Laboratory</span>
+    </p>
+    <p class="affils"><sup>*</sup>Equal contribution &nbsp; <sup>†</sup>Equal advising</p>
+
+    <div class="links">
+      <a class="btn" href="https://arxiv.org/abs/2609.36217" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm0 2.5L18.5 9H14zM8 13h8v2H8zm0 4h8v2H8zm0-8h3v2H8z"/></svg> Paper</a>
+      <a class="btn secondary" href="https://github.com/Xinming-Dai/sable" target="_blank" rel="noopener"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-3.16 19.49c.5.09.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02A9.6 9.6 0 0 1 12 6.84c.85 0 1.71.11 2.5.34 1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85v2.74c0 .27.18.58.69.48A10 10 0 0 0 12 2"/></svg> Code</a>
+      <a class="btn secondary" href="#bibtex"><svg viewBox="0 0 24 24"><path d="M7.2 6C4.9 6 3 7.9 3 10.2V18h7v-7H6.1c0-1.6 1.3-2.9 2.9-2.9V6zm10 0c-2.3 0-4.2 1.9-4.2 4.2V18h7v-7h-3.9c0-1.6 1.3-2.9 2.9-2.9V6z"/></svg> Cite</a>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- Teaser: a real SABLE reconstruction of a held-out mouse, in place of NeuroLens's video -->
+  <section class="teaser" aria-label="SABLE reconstruction of a held-out mouse">
+    <figure class="teaser-fig">
+      <div class="teaser-inputs">
+        <div class="cam-tile"><img id="teaser-left" alt="Left camera frame of a head-fixed mouse on a wheel" width="320" height="320"><span class="cam-tag cam-l">Left camera</span></div>
+        <div class="cam-tile"><img id="teaser-right" alt="Right camera frame of the same moment" width="320" height="320"><span class="cam-tag cam-r">Right camera</span></div>
+      </div>
+      <div class="teaser-arrow" aria-hidden="true"><span>SABLE</span><svg viewBox="0 0 40 16"><path d="M0 8h34M28 2l7 6-7 6" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></div>
+      <div class="teaser-stage">
+        <canvas id="teaser-cloud" tabindex="0" aria-label="Rotating 3D point cloud reconstructed by SABLE from the two camera views. Drag or use arrow keys to rotate."></canvas>
+        <span class="stage-tag">3D Gaussian point cloud · drag to rotate</span>
+        <span class="stage-status" id="teaser-status">Loading reconstruction…</span>
+      </div>
+      <figcaption>Real SABLE output. Two synchronized IBL camera views go in, and a pixel-aligned 3D point cloud comes out. SABLE uses no 3D labels, and this mouse was held out of pretraining, so the reconstruction is zero-shot.</figcaption>
+    </figure>
+  </section>
+
+  <section class="insight" aria-label="Key idea">
+    <p>Neuroscience rigs often film with two cameras that barely overlap</p>
+    <p>SABLE recovers 3D behavior from those two views, then links it to neurons</p>
+  </section>
+
+  <section id="contributions" class="rise" aria-labelledby="contrib-title">
+    <div class="sec-head">
+      <h2 id="contrib-title">Major contributions</h2>
+      <p>SABLE (<b>S</b>parse-view <b>A</b>nimal <b>B</b>ehavior <b>L</b>atent <b>E</b>mbeddings) adds geometric priors from monocular depth and pose keypoints to a self-supervised multi-view transformer. The learned 3D embeddings then serve as a behavioral representation for neuroscience.</p>
+    </div>
+    <div class="contrib-grid">
+      <button type="button" class="contrib" data-open="recon">
+        <span class="contrib-num">01</span>
+        <strong>3D behavior from two views</strong>
+        <span class="contrib-stat">No 3D labels</span>
+        <small>Coherent 3D mice where VGGT, Depth Anything 3 and E-RayZer collapse or flatten. Generalizes zero-shot to unseen animals.</small>
+      </button>
+      <button type="button" class="contrib" data-open="decoding">
+        <span class="contrib-num">02</span>
+        <strong>Decode 3D behavior from spikes</strong>
+        <span class="contrib-stat">22.35 dB <em>vs 21.66 BEAST</em></span>
+        <small>Video frames and 3D point clouds decoded from Neuropixels recordings. To our knowledge, this is the first 3D behavior decoded from intracortical activity.</small>
+      </button>
+      <button type="button" class="contrib" data-open="encoding">
+        <span class="contrib-num">03</span>
+        <strong>Find 3D-tuned neurons</strong>
+        <span class="contrib-stat">0.182 bits/spike <em>vs 0.153 DINOv3</em></span>
+        <small>Across 2,619 neurons, 3D embeddings predict neural activity better than 2D features. Some neurons are better explained by 3D structure.</small>
+      </button>
+    </div>
+  </section>
+
+  <section id="demos" class="rise" aria-labelledby="demos-title">
+    <div class="sec-head">
+      <h2 id="demos-title">Explore the results</h2>
+      <p>The reconstructions are real model outputs on held-out IBL sessions. The charts use the numbers reported in the paper.</p>
+    </div>
+    <div class="lab">
+      <div class="tabs" role="tablist" aria-label="Result modules">
+        <button type="button" role="tab" id="tab-recon" aria-selected="true" aria-controls="recon" data-tab="recon">01 · 3D reconstruction</button>
+        <button type="button" role="tab" id="tab-decoding" aria-selected="false" aria-controls="decoding" data-tab="decoding" tabindex="-1">02 · Decoding</button>
+        <button type="button" role="tab" id="tab-encoding" aria-selected="false" aria-controls="encoding" data-tab="encoding" tabindex="-1">03 · Encoding</button>
+      </div>
+
+      <!-- 01 reconstruction -->
+      <div class="panel" id="recon" role="tabpanel" aria-labelledby="tab-recon">
+        <div class="panel-head">
+          <h3>Zero-shot 3D reconstruction from two views</h3>
+          <p>Pick a held-out mouse and a moment. SABLE predicts one 3D Gaussian per pixel of each view, plus both camera poses.</p>
+        </div>
+        <div class="controls">
+          <div class="seg" role="group" aria-label="Held-out mouse" id="mouse-seg"></div>
+          <div class="control">
+            <button type="button" class="action" id="recon-play" aria-pressed="false">Play</button>
+            <label for="recon-frame">Moment</label>
+            <input id="recon-frame" type="range" min="0" max="9" value="0" step="1">
+            <output id="recon-frame-out" for="recon-frame">1 / 10</output>
+          </div>
+          <div class="seg" role="group" aria-label="Point color">
+            <button type="button" class="seg-btn is-active" data-color="appearance" aria-pressed="true">Appearance</button>
+            <button type="button" class="seg-btn" data-color="camera" aria-pressed="false">By camera</button>
+          </div>
+          <label class="check"><input type="checkbox" id="show-cams" checked> Cameras</label>
+          <button type="button" class="ghost" id="recon-reset">Reset view</button>
+        </div>
+        <div class="recon-grid">
+          <div class="recon-inputs">
+            <div class="cam-tile"><img id="recon-left" alt="Left camera input frame" width="320" height="320"><span class="cam-tag cam-l">Left camera</span></div>
+            <div class="cam-tile"><img id="recon-right" alt="Right camera input frame" width="320" height="320"><span class="cam-tag cam-r">Right camera</span></div>
+          </div>
+          <div class="recon-stage">
+            <canvas id="recon-cloud" tabindex="0" aria-label="Interactive SABLE point cloud. Drag or use arrow keys to rotate; double-click to reset."></canvas>
+            <span class="stage-tag">Drag to rotate · double-click to reset</span>
+            <span class="stage-status" id="recon-status">Loading…</span>
+          </div>
+        </div>
+        <p class="note">Both mice were held out of pretraining, which used 7 other IBL sessions. Each cloud shows every second pixel and hides near-black background. In "By camera" mode, lavender points come from the left view and amber points from the right. The two views overlap only around the nose, forepaws and wheel.</p>
+
+        <h4 class="group-title">Same two views, other 3D models</h4>
+        <figure class="paper-fig light">
+          <img src="static/images/paper/fig1_baselines.jpg" alt="Paper Figure 1: point clouds from DA3, VGGT, E-RayZer zero-shot and fine-tuned, SABLE without geometric loss, and SABLE, on two IBL views" loading="lazy">
+        </figure>
+        <p class="note">From Figure 1 of the paper. DA3 makes plausible per-view clouds but misaligns the cameras. VGGT and zero-shot E-RayZer collapse to a single-view 2D shortcut. Fine-tuned E-RayZer overlaps and flattens. Without its geometric loss, SABLE also degenerates.</p>
+      </div>
+
+      <!-- 02 decoding -->
+      <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding" hidden>
+        <div class="panel-head">
+          <h3>From neural activity to 3D behavior</h3>
+          <p>A temporal convolutional network predicts each model's (PCA-compressed) video embedding from spikes. The frozen decoder then renders the predicted embedding back into frames. SABLE's decoder also returns a 3D point cloud.</p>
+        </div>
+        <div class="dec-grid">
+          <div class="chart-card">
+            <div class="chart-top">
+              <h4>Decoded frame quality <span class="muted">(foreground, held-out trials)</span></h4>
+              <div class="seg seg-sm" role="group" aria-label="Decoding metric">
+                <button type="button" class="seg-btn is-active" data-metric="psnr" aria-pressed="true">PSNR</button>
+                <button type="button" class="seg-btn" data-metric="ssim" aria-pressed="false">SSIM</button>
+              </div>
+            </div>
+            <div class="hbars" id="dec-bars" role="img" aria-label="Decoding performance by model"></div>
+            <p class="chart-foot" id="dec-foot"></p>
+            <details class="table-view"><summary>Table</summary>
+              <table><thead><tr><th>Model</th><th>PSNR (dB)</th><th>SSIM</th></tr></thead>
+              <tbody><tr><td>ResNet-AE-18</td><td>21.013 ± 0.015</td><td>0.853</td></tr><tr><td>ResNet-AE-152</td><td>19.520 ± 0.017</td><td>0.840</td></tr><tr><td>BEAST (ViT-B)</td><td>21.659 ± 0.009</td><td>0.858</td></tr><tr><td>BEAST (ViT-L)</td><td>21.210 ± 0.008</td><td>0.852</td></tr><tr><td>Session-average image</td><td>21.54</td><td>0.889</td></tr><tr><td><b>SABLE</b></td><td><b>22.355 ± 0.014</b></td><td><b>0.893</b></td></tr></tbody></table>
+            </details>
+          </div>
+          <div class="dec-figs">
+            <figure class="paper-fig light"><img src="static/images/paper/fig3_decoded_frames.jpg" alt="Ground-truth frames and frames decoded from neural activity by ResNet AE, BEAST and SABLE" loading="lazy"></figure>
+          </div>
+        </div>
+        <h4 class="group-title">3D point clouds decoded from neural activity</h4>
+        <figure class="paper-fig light"><img src="static/images/paper/fig3_decoded_clouds.jpg" alt="Five consecutive SABLE point clouds decoded from neural activity, showing paw movement" loading="lazy"></figure>
+        <p class="note">From Figure 3 of the paper. The data are 2,619 units from 6 Neuropixels insertions in 3 held-out mice, and 1,200 one-second trials binned at 60 Hz. Larger baselines (ResNet-152, ViT-L) do not close the gap. Decoding with SABLE also beats a session-average image (p &lt; 10<sup>−4</sup>), so the decoder recovers frame-specific behavior rather than only the average appearance.</p>
+      </div>
+
+      <!-- 03 encoding -->
+      <div class="panel" id="encoding" role="tabpanel" aria-labelledby="tab-encoding" hidden>
+        <div class="panel-head">
+          <h3>What 3D structure adds to predicting neurons</h3>
+          <p>Ridge regression predicts each neuron's spikes from image patch embeddings. The comparison is matched. SABLE's embeddings, the same model trained without the geometric loss, and pretrained DINOv3 all feed the same encoder.</p>
+        </div>
+        <div class="enc-grid">
+          <div class="chart-card">
+            <h4>Average bits per spike <span class="muted">(2,619 neurons, 5-fold CV)</span></h4>
+            <div class="hbars" id="enc-bars" role="img" aria-label="Encoding performance by representation"></div>
+            <p class="chart-foot">Random embeddings score about zero (−0.001), so all three representations carry behavioral information. Removing the geometric loss costs about half of SABLE's gain over DINOv3.</p>
+          </div>
+          <div class="chart-card">
+            <h4>Per held-out session <span class="muted">(neuron-averaged)</span></h4>
+            <div class="legend"><span><i class="key key-dino"></i>DINOv3</span><span><i class="key key-sable"></i>SABLE</span></div>
+            <div class="dumbbell" id="enc-sessions" role="img" aria-label="DINOv3 versus SABLE bits per spike in each of three held-out sessions"></div>
+            <p class="chart-foot">In each session, most neurons sit above the diagonal: SABLE predicts them better than DINOv3.</p>
+          </div>
+          <div class="chart-card">
+            <h4>3D-tuned neurons, by body part</h4>
+            <div class="legend"><span><i class="key key-sable"></i>3D-tuned</span><span><i class="key key-rest"></i>Other neurons</span></div>
+            <div class="vbars" id="enc-parts" role="img" aria-label="Bits per spike from whisker-pad and paw features for 3D-tuned and other neurons"></div>
+            <p class="chart-foot">3D-tuned neurons are better predicted by SABLE than by both DINOv3 and the no-geometry ablation in every CV fold. Features from the whisker pad alone keep 66% of the whole-frame bits per spike, and features from the paws keep 28%.</p>
+          </div>
+        </div>
+        <details class="table-view"><summary>Table</summary>
+          <table><thead><tr><th>Comparison</th><th>DINOv3 / other</th><th>SABLE / 3D-tuned</th></tr></thead><tbody>
+            <tr><td>All neurons (avg BPS)</td><td>0.153 (SABLE w/o geom 0.168)</td><td>0.182</td></tr>
+            <tr><td>Session 1</td><td>0.19</td><td>0.23</td></tr><tr><td>Session 2</td><td>0.14</td><td>0.17</td></tr><tr><td>Session 3</td><td>0.12</td><td>0.14</td></tr>
+            <tr><td>Whisker pad (3D-tuned vs rest)</td><td>0.095</td><td>0.120</td></tr><tr><td>Paws (3D-tuned vs rest)</td><td>0.040</td><td>0.054</td></tr>
+          </tbody></table>
+        </details>
+      </div>
+    </div>
+  </section>
+
+  <section id="method" class="rise" aria-labelledby="method-title">
+    <div class="sec-head">
+      <h2 id="method-title">Inside SABLE</h2>
+      <p>Self-supervised 3D learning from two barely overlapping views is ill-posed. Reconstruction alone tends to collapse to a flat 2D solution. SABLE adds a pseudo point cloud, built from monocular depth and pose keypoints, as a geometric target. Click a block to see what it does.</p>
+    </div>
+    <div class="arch">
+      <div class="arch-scroll">
+        <svg class="arch-svg" viewBox="0 0 1090 400" role="group" aria-label="SABLE model diagram">
+          <defs>
+            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6c7080"/></marker>
+            <clipPath id="clip-l"><rect x="20" y="168" width="54" height="54" rx="5"/></clipPath>
+            <clipPath id="clip-r"><rect x="80" y="168" width="54" height="54" rx="5"/></clipPath>
+          </defs>
+          <!-- edges -->
+          <g class="edges" fill="none" stroke="#6c7080" stroke-width="1.5" marker-end="url(#arr)">
+            <path d="M140 185 C 148 185, 140 62, 156 62"/>
+            <path d="M140 202 L156 202"/>
+            <path d="M140 220 C 148 220, 140 332, 156 332"/>
+            <path d="M266 62 L292 62"/>
+            <path d="M266 202 L292 202"/>
+            <path d="M347 170 L347 98"/>
+            <path d="M402 62 L428 62"/>
+            <path d="M538 62 L564 62"/>
+            <path d="M674 62 L700 62"/>
+            <path d="M810 62 L836 62"/>
+            <path d="M402 214 L891 214 L891 98" stroke-dasharray="5 4"/>
+            <path d="M946 62 L972 62"/>
+            <path d="M396 332 L428 332"/>
+            <path d="M538 332 L564 332"/>
+            <path d="M674 332 L700 332"/>
+            <path d="M755 98 L755 300"/>
+          </g>
+          <text class="edge-label" x="410" y="230">predicted cameras</text>
+          <text class="edge-label" x="762" y="268">compare</text>
+
+          <g class="node" data-stage="inputs" tabindex="0" role="button" aria-label="Two input views">
+            <rect x="12" y="140" width="130" height="118" rx="12"/>
+            <text x="77" y="160" text-anchor="middle">Two input views</text>
+            <image id="arch-left" x="20" y="168" width="54" height="54" clip-path="url(#clip-l)" preserveAspectRatio="xMidYMid slice"/>
+            <image id="arch-right" x="80" y="168" width="54" height="54" clip-path="url(#clip-r)" preserveAspectRatio="xMidYMid slice"/>
+            <text class="sub" x="77" y="244" text-anchor="middle">left + right camera</text>
+          </g>
+          <g class="node n-sem" data-stage="dino" tabindex="0" role="button" aria-label="DINOv3 encoder">
+            <rect x="156" y="30" width="110" height="64" rx="12"/><text x="211" y="58" text-anchor="middle">DINOv3</text><text class="sub" x="211" y="76" text-anchor="middle">semantic tokens</text>
+          </g>
+          <g class="node n-cam" data-stage="camf" tabindex="0" role="button" aria-label="Multi-view transformer f">
+            <rect x="156" y="170" width="110" height="64" rx="12"/><text x="211" y="198" text-anchor="middle">Transformer <tspan font-style="italic">f</tspan></text><text class="sub" x="211" y="216" text-anchor="middle">camera poses</text>
+          </g>
+          <g class="node n-cam" data-stage="rays" tabindex="0" role="button" aria-label="Plücker ray maps">
+            <rect x="292" y="170" width="110" height="64" rx="12"/><text x="347" y="198" text-anchor="middle">Plücker rays</text><text class="sub" x="347" y="216" text-anchor="middle">one ray / patch</text>
+          </g>
+          <g class="node" data-stage="fuse" tabindex="0" role="button" aria-label="Fuse and mask">
+            <rect x="292" y="30" width="110" height="64" rx="12"/><text x="347" y="58" text-anchor="middle">Fuse + mask</text><text class="sub" x="347" y="76" text-anchor="middle">patch masking</text>
+          </g>
+          <g class="node n-main" data-stage="h" tabindex="0" role="button" aria-label="Multi-view transformer h">
+            <rect x="428" y="30" width="110" height="64" rx="12"/><text x="483" y="58" text-anchor="middle">Transformer <tspan font-style="italic">h</tspan></text><text class="sub" x="483" y="76" text-anchor="middle">3D embeddings</text>
+          </g>
+          <g class="node" data-stage="g" tabindex="0" role="button" aria-label="Gaussian decoder g">
+            <rect x="564" y="30" width="110" height="64" rx="12"/><text x="619" y="58" text-anchor="middle">Decoder <tspan font-style="italic">g</tspan></text><text class="sub" x="619" y="76" text-anchor="middle">per-pixel Gaussians</text>
+          </g>
+          <g class="node n-out" data-stage="cloud" tabindex="0" role="button" aria-label="Predicted point cloud">
+            <rect x="700" y="30" width="110" height="64" rx="12"/><text x="755" y="58" text-anchor="middle">Point cloud</text><text class="sub" x="755" y="76" text-anchor="middle">explicit 3D</text>
+          </g>
+          <g class="node" data-stage="render" tabindex="0" role="button" aria-label="Gaussian splatting renderer">
+            <rect x="836" y="30" width="110" height="64" rx="12"/><text x="891" y="58" text-anchor="middle">Render</text><text class="sub" x="891" y="76" text-anchor="middle">both views</text>
+          </g>
+          <g class="node n-loss" data-stage="recon" tabindex="0" role="button" aria-label="Reconstruction and perceptual losses">
+            <rect x="972" y="30" width="106" height="64" rx="12"/><text x="1025" y="58" text-anchor="middle">L<tspan dy="4" font-size="10">recon</tspan><tspan dy="-4"> + </tspan>L<tspan dy="4" font-size="10">percep</tspan></text><text class="sub" x="1025" y="80" text-anchor="middle">vs. target views</text>
+          </g>
+          <g class="node n-prior" data-stage="priors" tabindex="0" role="button" aria-label="Depth and keypoint priors">
+            <rect x="156" y="300" width="240" height="64" rx="12"/><text x="276" y="328" text-anchor="middle">Depth (VDA) + keypoints (LP)</text><text class="sub" x="276" y="346" text-anchor="middle">off-the-shelf, frozen</text>
+          </g>
+          <g class="node n-prior" data-stage="merge" tabindex="0" role="button" aria-label="Lift and merge">
+            <rect x="428" y="300" width="110" height="64" rx="12"/><text x="483" y="328" text-anchor="middle">Lift + merge</text><text class="sub" x="483" y="346" text-anchor="middle">Kabsch per frame</text>
+          </g>
+          <g class="node n-prior" data-stage="pseudo" tabindex="0" role="button" aria-label="Pseudo point cloud">
+            <rect x="564" y="300" width="110" height="64" rx="12"/><text x="619" y="328" text-anchor="middle">Pseudo cloud</text><text class="sub" x="619" y="346" text-anchor="middle">training target</text>
+          </g>
+          <g class="node n-loss" data-stage="geom" tabindex="0" role="button" aria-label="Geometric loss">
+            <rect x="700" y="300" width="110" height="64" rx="12"/><text x="755" y="334" text-anchor="middle">L<tspan dy="4" font-size="10">geom</tspan></text>
+          </g>
+          <text class="band-label" x="156" y="290">Geometric prior (training only)</text>
+        </svg>
+      </div>
+      <div class="steps" role="group" aria-label="Pipeline steps" id="arch-steps"></div>
+      <div class="model-info" id="model-info" aria-live="polite">
+        <div class="model-text">
+          <h3 id="model-title"></h3>
+          <p id="model-desc"></p>
+          <dl><dt>Input</dt><dd id="model-in"></dd><dt>Output</dt><dd id="model-out"></dd></dl>
+        </div>
+        <div class="model-media" id="model-media"></div>
+      </div>
+      <p class="objective">Training objective: <span class="eq">L = λ<sub>recon</sub>L<sub>recon</sub> + λ<sub>percep</sub>L<sub>percep</sub> + λ<sub>geom</sub>L<sub>geom</sub></span>, with λ = 1.0, 0.3, 1.0. The two transformers start from a pretrained E-RayZer model. After pretraining on 7 mice, SABLE runs zero-shot on new animals.</p>
+    </div>
+  </section>
+
+  <section id="cheese3d" class="rise" aria-labelledby="cheese-title">
+    <div class="sec-head">
+      <h2 id="cheese-title">Beyond IBL: Cheese3D</h2>
+      <p>Cheese3D films head-fixed mice with six cameras (Daruwalla et al., 2026). SABLE is trained on just the top-left and top-right views, which overlap little. The extra cameras let us check the 3D by rendering a view the model never saw.</p>
+    </div>
+    <figure class="paper-fig dark-fig"><img src="static/images/paper/fig5_cheese3d_views.jpg" alt="The six Cheese3D camera views: top left, top right, top center, left, right, bottom center" loading="lazy"></figure>
+    <div class="cheese-grid">
+      <div class="chart-card">
+        <h4>Rendering the held-out top-center camera</h4>
+        <figure class="paper-fig light tight"><img src="static/images/paper/fig6_cheese3d_nvs.jpg" alt="Ground truth top-left, top-right and held-out top-center views; SABLE reconstructions with fixed calibration and with inferred cameras" loading="lazy"></figure>
+        <p class="chart-foot">The rows are (A) ground truth, (B) SABLE trained with fixed camera calibration, and (C) SABLE with cameras inferred from the two views. The third column is the camera SABLE never received as input.</p>
+      </div>
+      <div class="chart-card">
+        <h4>Novel-view synthesis <span class="muted">(100 test frames)</span></h4>
+        <table class="num-table">
+          <thead><tr><th>View</th><th>E-RayZer</th><th>SABLE</th></tr></thead>
+          <tbody>
+            <tr class="grp"><td colspan="3">PSNR (dB) ↑</td></tr>
+            <tr><td>Top-left (input)</td><td>23.69</td><td class="best">29.74</td></tr>
+            <tr><td>Top-right (input)</td><td>28.10</td><td class="best">28.78</td></tr>
+            <tr><td>Top-center (held out)</td><td>10.74</td><td class="best">12.74</td></tr>
+            <tr class="grp"><td colspan="3">SSIM ↑</td></tr>
+            <tr><td>Top-left (input)</td><td>0.812</td><td class="best">0.892</td></tr>
+            <tr><td>Top-right (input)</td><td>0.863</td><td class="best">0.898</td></tr>
+            <tr><td>Top-center (held out)</td><td>0.310</td><td class="best">0.362</td></tr>
+          </tbody>
+        </table>
+        <p class="chart-foot">An all-black image scores 7.35 dB on the held-out view. Much of the remaining error comes from estimating cameras from only two views. With fixed calibration, held-out PSNR rises from 12.09 to 18.52 dB on 520 frames.</p>
+        <h4 class="mt">Neural encoding <span class="muted">(8 brainstem neurons, bits/spike)</span></h4>
+        <div class="hbars" id="cheese-bars" role="img" aria-label="Cheese3D neural encoding: ResNet AE 0.603, BEAST 0.452, SABLE 0.655 bits per spike"></div>
+      </div>
+    </div>
+    <figure class="paper-fig light"><img src="static/images/paper/fig5_cheese3d_recon.jpg" alt="Cheese3D reconstructions from the top-left and top-right views by DA3, VGGT, E-RayZer and SABLE" loading="lazy"></figure>
+    <p class="note">From Figures 5 and 6 and Tables 1 to 3 of the paper. On Cheese3D, DA3 misregisters the two views near the nose, VGGT mixes background into the mouse, and E-RayZer flattens. SABLE separates the mouse from the background in depth.</p>
+  </section>
+
+  <section id="bibtex" class="band rise">
+    <div class="sec-head">
+      <h2>Cite our work</h2>
+    </div>
+<div class="bib-wrap">
+<button class="copy-btn" type="button" aria-label="Copy BibTeX"><svg viewBox="0 0 24 24"><path d="M16 1H4a2 2 0 0 0-2 2v14h2V3h12zm3 4H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H8V7h11z"/></svg><span>Copy</span></button>
+<pre><code id="bibtex-code">@article{dai2026sable,
+  title   = {Sparse-View Interpretable 3D Animal Behavior Representations for Neural Encoding and Decoding},
+  author  = {Dai, Xinming and Jin, Qihang and Zhang, Jiaying and Tan, Tianshu and Chen, Baiyuan and Lyu, Hanrui
+             and Aharon, Lenny and Daruwalla, Kyle and Hou, Xun Helen and Whiteway, Matthew R.
+             and Paninski, Liam and Zhang, Yizi},
+  journal = {arXiv preprint arXiv:2609.36217},
+  year    = {2026}
+}</code></pre>
+</div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="footer-title">SABLE</div>
+    <div><b>S</b>parse-view <b>A</b>nimal <b>B</b>ehavior <b>L</b>atent <b>E</b>mbeddings</div>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip" hidden></div>
+<script src="static/cloud.js?v=1"></script>
+<script src="static/site.js?v=1"></script>
+</body>
+</html>
