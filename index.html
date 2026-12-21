@@ -11,10 +11,10 @@
   <meta property="og:description" content="3D animal behavior from two camera views, linked to neural activity.">
   <meta property="og:image" content="static/images/og.jpg">
   <meta property="og:type" content="website">
-  <link rel="icon" href="static/images/favicon.svg?v=1" type="image/svg+xml">
+  <link rel="icon" href="static/images/favicon.svg?v=2" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=2">
+  <link rel="stylesheet" href="static/style.css?v=3">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -22,7 +22,27 @@
 <header class="hero">
   <div class="wrap">
     <div class="hero-brand">
-      <svg class="hero-mark" viewBox="0 0 48 48" aria-hidden="true"><g fill="#B9A6FF"><circle cx="24" cy="9" r="2.4"/><circle cx="13" cy="15" r="2"/><circle cx="35" cy="15" r="2"/><circle cx="24" cy="20" r="2.8"/><circle cx="8" cy="26" r="1.6"/><circle cx="17" cy="27" r="2.4"/><circle cx="31" cy="27" r="2.4"/><circle cx="40" cy="26" r="1.6"/><circle cx="24" cy="32" r="2.4"/><circle cx="13" cy="37" r="1.8"/><circle cx="35" cy="37" r="1.8"/><circle cx="24" cy="42" r="1.6"/></g><g fill="#D27C30"><circle cx="24" cy="20" r="1.1"/><circle cx="17" cy="27" r="0.9"/><circle cx="31" cy="27" r="0.9"/></g></svg>
+      <svg class="hero-mark" viewBox="0 0 144 64" role="img" aria-label="SABLE logo: a point-cloud sable seen by two cameras">
+        <defs>
+          <pattern id="sable-dots" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><circle cx="1.3" cy="1.3" r="0.82" fill="#B9A6FF"/></pattern>
+          <linearGradient id="sable-scan" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#F6A862" stop-opacity="0"/><stop offset="0.5" stop-color="#F6A862" stop-opacity="0.95"/><stop offset="1" stop-color="#F6A862" stop-opacity="0"/></linearGradient>
+          <clipPath id="sable-clip"><path d="M36 40 C40 32 56 29 70 30 C78 30 82 27 85.5 25 L86.5 20.5 L90 23.5 C94 25 98 28 101 31 L102 32.6 C97.5 34.5 92 35.2 88 37 C84.5 39.5 82.5 43 82.5 46 L84.5 51.5 L80.5 51.5 L77.5 45.6 C68 46.5 58 46.5 50.5 45.4 L47.5 51.5 L43.5 51.5 L42.4 45 C39.2 44.2 37 42.6 36 40 Z"/><path class="mk-tail-clip" d="M38.5 39.5 C29 42.5 19.5 38.5 16.5 30 C14.6 24.2 18.6 19.6 23.4 21.6 C22.5 28 28.5 33.6 39 35.8 Z"/></clipPath>
+        </defs>
+        <g class="mk-ray mk-ray-l"><path d="M14 50 L62 30 L72 50 Z" fill="#B9A6FF" fill-opacity="0.10"/><path d="M14 50 L62 30 M14 50 L72 50" stroke="#B9A6FF" stroke-width="0.7" stroke-dasharray="2 2" fill="none"/></g>
+        <g class="mk-ray mk-ray-r"><path d="M130 50 L102 22 L94 50 Z" fill="#F6A862" fill-opacity="0.10"/><path d="M130 50 L102 22 M130 50 L94 50" stroke="#F6A862" stroke-width="0.7" stroke-dasharray="2 2" fill="none"/></g>
+        <g transform="translate(14 0)">
+          <g class="mk-animal">
+            <g class="mk-tail"><path d="M38.5 39.5 C29 42.5 19.5 38.5 16.5 30 C14.6 24.2 18.6 19.6 23.4 21.6 C22.5 28 28.5 33.6 39 35.8 Z" fill="url(#sable-dots)"/></g>
+            <path d="M36 40 C40 32 56 29 70 30 C78 30 82 27 85.5 25 L86.5 20.5 L90 23.5 C94 25 98 28 101 31 L102 32.6 C97.5 34.5 92 35.2 88 37 C84.5 39.5 82.5 43 82.5 46 L84.5 51.5 L80.5 51.5 L77.5 45.6 C68 46.5 58 46.5 50.5 45.4 L47.5 51.5 L43.5 51.5 L42.4 45 C39.2 44.2 37 42.6 36 40 Z" fill="url(#sable-dots)"/>
+            <path d="M36 40 C40 32 56 29 70 30 C78 30 82 27 85.5 25 L86.5 20.5 L90 23.5 C94 25 98 28 101 31 L102 32.6 C97.5 34.5 92 35.2 88 37 C84.5 39.5 82.5 43 82.5 46 L84.5 51.5 L80.5 51.5 L77.5 45.6 C68 46.5 58 46.5 50.5 45.4 L47.5 51.5 L43.5 51.5 L42.4 45 C39.2 44.2 37 42.6 36 40 Z" fill="none" stroke="#B9A6FF" stroke-opacity="0.35" stroke-width="0.5"/>
+            <g clip-path="url(#sable-clip)"><rect class="mk-scan" x="0" y="14" width="16" height="42" fill="url(#sable-scan)" opacity="0.55"/></g>
+            <circle cx="93.2" cy="28.6" r="1.25" fill="#0b0b10"/><circle cx="93.2" cy="28.6" r="0.5" fill="#ececf1"/>
+            <circle cx="101.8" cy="32.2" r="1.1" fill="#D27C30"/>
+          </g>
+        </g>
+        <g class="mk-cam" transform="translate(4 46)"><rect x="0" y="0" width="9" height="7" rx="1.6" fill="#B9A6FF"/><path d="M9 2.2 L13 0.6 L13 6.4 L9 4.8 Z" fill="#B9A6FF"/><circle class="mk-led mk-led-l" cx="2.4" cy="2" r="0.9" fill="#0b0b10"/></g>
+        <g class="mk-cam" transform="translate(140 46) scale(-1 1)"><rect x="0" y="0" width="9" height="7" rx="1.6" fill="#F6A862"/><path d="M9 2.2 L13 0.6 L13 6.4 L9 4.8 Z" fill="#F6A862"/><circle class="mk-led mk-led-r" cx="2.4" cy="2" r="0.9" fill="#0b0b10"/></g>
+      </svg>
       <h1>SABLE</h1>
     </div>
     <p class="subtitle">Sparse-View Interpretable 3D Animal Behavior Representations for Neural Encoding and Decoding</p>
