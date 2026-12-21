@@ -14,7 +14,7 @@
   <link rel="icon" href="static/images/favicon.svg?v=1" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=1">
+  <link rel="stylesheet" href="static/style.css?v=2">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -26,7 +26,6 @@
       <h1>SABLE</h1>
     </div>
     <p class="subtitle">Sparse-View Interpretable 3D Animal Behavior Representations for Neural Encoding and Decoding</p>
-    <div class="venue">arXiv 2026</div>
 
     <p class="authors">
       <span class="author"><strong>Xinming Dai</strong><sup>1,*</sup>,</span>
@@ -231,139 +230,6 @@
     </div>
   </section>
 
-  <section id="method" class="rise" aria-labelledby="method-title">
-    <div class="sec-head">
-      <h2 id="method-title">Inside SABLE</h2>
-      <p>Self-supervised 3D learning from two barely overlapping views is ill-posed. Reconstruction alone tends to collapse to a flat 2D solution. SABLE adds a pseudo point cloud, built from monocular depth and pose keypoints, as a geometric target. Click a block to see what it does.</p>
-    </div>
-    <div class="arch">
-      <div class="arch-scroll">
-        <svg class="arch-svg" viewBox="0 0 1090 400" role="group" aria-label="SABLE model diagram">
-          <defs>
-            <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6c7080"/></marker>
-            <clipPath id="clip-l"><rect x="20" y="168" width="54" height="54" rx="5"/></clipPath>
-            <clipPath id="clip-r"><rect x="80" y="168" width="54" height="54" rx="5"/></clipPath>
-          </defs>
-          <!-- edges -->
-          <g class="edges" fill="none" stroke="#6c7080" stroke-width="1.5" marker-end="url(#arr)">
-            <path d="M140 185 C 148 185, 140 62, 156 62"/>
-            <path d="M140 202 L156 202"/>
-            <path d="M140 220 C 148 220, 140 332, 156 332"/>
-            <path d="M266 62 L292 62"/>
-            <path d="M266 202 L292 202"/>
-            <path d="M347 170 L347 98"/>
-            <path d="M402 62 L428 62"/>
-            <path d="M538 62 L564 62"/>
-            <path d="M674 62 L700 62"/>
-            <path d="M810 62 L836 62"/>
-            <path d="M402 214 L891 214 L891 98" stroke-dasharray="5 4"/>
-            <path d="M946 62 L972 62"/>
-            <path d="M396 332 L428 332"/>
-            <path d="M538 332 L564 332"/>
-            <path d="M674 332 L700 332"/>
-            <path d="M755 98 L755 300"/>
-          </g>
-          <text class="edge-label" x="410" y="230">predicted cameras</text>
-          <text class="edge-label" x="762" y="268">compare</text>
-
-          <g class="node" data-stage="inputs" tabindex="0" role="button" aria-label="Two input views">
-            <rect x="12" y="140" width="130" height="118" rx="12"/>
-            <text x="77" y="160" text-anchor="middle">Two input views</text>
-            <image id="arch-left" x="20" y="168" width="54" height="54" clip-path="url(#clip-l)" preserveAspectRatio="xMidYMid slice"/>
-            <image id="arch-right" x="80" y="168" width="54" height="54" clip-path="url(#clip-r)" preserveAspectRatio="xMidYMid slice"/>
-            <text class="sub" x="77" y="244" text-anchor="middle">left + right camera</text>
-          </g>
-          <g class="node n-sem" data-stage="dino" tabindex="0" role="button" aria-label="DINOv3 encoder">
-            <rect x="156" y="30" width="110" height="64" rx="12"/><text x="211" y="58" text-anchor="middle">DINOv3</text><text class="sub" x="211" y="76" text-anchor="middle">semantic tokens</text>
-          </g>
-          <g class="node n-cam" data-stage="camf" tabindex="0" role="button" aria-label="Multi-view transformer f">
-            <rect x="156" y="170" width="110" height="64" rx="12"/><text x="211" y="198" text-anchor="middle">Transformer <tspan font-style="italic">f</tspan></text><text class="sub" x="211" y="216" text-anchor="middle">camera poses</text>
-          </g>
-          <g class="node n-cam" data-stage="rays" tabindex="0" role="button" aria-label="Plücker ray maps">
-            <rect x="292" y="170" width="110" height="64" rx="12"/><text x="347" y="198" text-anchor="middle">Plücker rays</text><text class="sub" x="347" y="216" text-anchor="middle">one ray / patch</text>
-          </g>
-          <g class="node" data-stage="fuse" tabindex="0" role="button" aria-label="Fuse and mask">
-            <rect x="292" y="30" width="110" height="64" rx="12"/><text x="347" y="58" text-anchor="middle">Fuse + mask</text><text class="sub" x="347" y="76" text-anchor="middle">patch masking</text>
-          </g>
-          <g class="node n-main" data-stage="h" tabindex="0" role="button" aria-label="Multi-view transformer h">
-            <rect x="428" y="30" width="110" height="64" rx="12"/><text x="483" y="58" text-anchor="middle">Transformer <tspan font-style="italic">h</tspan></text><text class="sub" x="483" y="76" text-anchor="middle">3D embeddings</text>
-          </g>
-          <g class="node" data-stage="g" tabindex="0" role="button" aria-label="Gaussian decoder g">
-            <rect x="564" y="30" width="110" height="64" rx="12"/><text x="619" y="58" text-anchor="middle">Decoder <tspan font-style="italic">g</tspan></text><text class="sub" x="619" y="76" text-anchor="middle">per-pixel Gaussians</text>
-          </g>
-          <g class="node n-out" data-stage="cloud" tabindex="0" role="button" aria-label="Predicted point cloud">
-            <rect x="700" y="30" width="110" height="64" rx="12"/><text x="755" y="58" text-anchor="middle">Point cloud</text><text class="sub" x="755" y="76" text-anchor="middle">explicit 3D</text>
-          </g>
-          <g class="node" data-stage="render" tabindex="0" role="button" aria-label="Gaussian splatting renderer">
-            <rect x="836" y="30" width="110" height="64" rx="12"/><text x="891" y="58" text-anchor="middle">Render</text><text class="sub" x="891" y="76" text-anchor="middle">both views</text>
-          </g>
-          <g class="node n-loss" data-stage="recon" tabindex="0" role="button" aria-label="Reconstruction and perceptual losses">
-            <rect x="972" y="30" width="106" height="64" rx="12"/><text x="1025" y="58" text-anchor="middle">L<tspan dy="4" font-size="10">recon</tspan><tspan dy="-4"> + </tspan>L<tspan dy="4" font-size="10">percep</tspan></text><text class="sub" x="1025" y="80" text-anchor="middle">vs. target views</text>
-          </g>
-          <g class="node n-prior" data-stage="priors" tabindex="0" role="button" aria-label="Depth and keypoint priors">
-            <rect x="156" y="300" width="240" height="64" rx="12"/><text x="276" y="328" text-anchor="middle">Depth (VDA) + keypoints (LP)</text><text class="sub" x="276" y="346" text-anchor="middle">off-the-shelf, frozen</text>
-          </g>
-          <g class="node n-prior" data-stage="merge" tabindex="0" role="button" aria-label="Lift and merge">
-            <rect x="428" y="300" width="110" height="64" rx="12"/><text x="483" y="328" text-anchor="middle">Lift + merge</text><text class="sub" x="483" y="346" text-anchor="middle">Kabsch per frame</text>
-          </g>
-          <g class="node n-prior" data-stage="pseudo" tabindex="0" role="button" aria-label="Pseudo point cloud">
-            <rect x="564" y="300" width="110" height="64" rx="12"/><text x="619" y="328" text-anchor="middle">Pseudo cloud</text><text class="sub" x="619" y="346" text-anchor="middle">training target</text>
-          </g>
-          <g class="node n-loss" data-stage="geom" tabindex="0" role="button" aria-label="Geometric loss">
-            <rect x="700" y="300" width="110" height="64" rx="12"/><text x="755" y="334" text-anchor="middle">L<tspan dy="4" font-size="10">geom</tspan></text>
-          </g>
-          <text class="band-label" x="156" y="290">Geometric prior (training only)</text>
-        </svg>
-      </div>
-      <div class="steps" role="group" aria-label="Pipeline steps" id="arch-steps"></div>
-      <div class="model-info" id="model-info" aria-live="polite">
-        <div class="model-text">
-          <h3 id="model-title"></h3>
-          <p id="model-desc"></p>
-          <dl><dt>Input</dt><dd id="model-in"></dd><dt>Output</dt><dd id="model-out"></dd></dl>
-        </div>
-        <div class="model-media" id="model-media"></div>
-      </div>
-      <p class="objective">Training objective: <span class="eq">L = λ<sub>recon</sub>L<sub>recon</sub> + λ<sub>percep</sub>L<sub>percep</sub> + λ<sub>geom</sub>L<sub>geom</sub></span>, with λ = 1.0, 0.3, 1.0. The two transformers start from a pretrained E-RayZer model. After pretraining on 7 mice, SABLE runs zero-shot on new animals.</p>
-    </div>
-  </section>
-
-  <section id="cheese3d" class="rise" aria-labelledby="cheese-title">
-    <div class="sec-head">
-      <h2 id="cheese-title">Beyond IBL: Cheese3D</h2>
-      <p>Cheese3D films head-fixed mice with six cameras (Daruwalla et al., 2026). SABLE is trained on just the top-left and top-right views, which overlap little. The extra cameras let us check the 3D by rendering a view the model never saw.</p>
-    </div>
-    <figure class="paper-fig dark-fig"><img src="static/images/paper/fig5_cheese3d_views.jpg" alt="The six Cheese3D camera views: top left, top right, top center, left, right, bottom center" loading="lazy"></figure>
-    <div class="cheese-grid">
-      <div class="chart-card">
-        <h4>Rendering the held-out top-center camera</h4>
-        <figure class="paper-fig light tight"><img src="static/images/paper/fig6_cheese3d_nvs.jpg" alt="Ground truth top-left, top-right and held-out top-center views; SABLE reconstructions with fixed calibration and with inferred cameras" loading="lazy"></figure>
-        <p class="chart-foot">The rows are (A) ground truth, (B) SABLE trained with fixed camera calibration, and (C) SABLE with cameras inferred from the two views. The third column is the camera SABLE never received as input.</p>
-      </div>
-      <div class="chart-card">
-        <h4>Novel-view synthesis <span class="muted">(100 test frames)</span></h4>
-        <table class="num-table">
-          <thead><tr><th>View</th><th>E-RayZer</th><th>SABLE</th></tr></thead>
-          <tbody>
-            <tr class="grp"><td colspan="3">PSNR (dB) ↑</td></tr>
-            <tr><td>Top-left (input)</td><td>23.69</td><td class="best">29.74</td></tr>
-            <tr><td>Top-right (input)</td><td>28.10</td><td class="best">28.78</td></tr>
-            <tr><td>Top-center (held out)</td><td>10.74</td><td class="best">12.74</td></tr>
-            <tr class="grp"><td colspan="3">SSIM ↑</td></tr>
-            <tr><td>Top-left (input)</td><td>0.812</td><td class="best">0.892</td></tr>
-            <tr><td>Top-right (input)</td><td>0.863</td><td class="best">0.898</td></tr>
-            <tr><td>Top-center (held out)</td><td>0.310</td><td class="best">0.362</td></tr>
-          </tbody>
-        </table>
-        <p class="chart-foot">An all-black image scores 7.35 dB on the held-out view. Much of the remaining error comes from estimating cameras from only two views. With fixed calibration, held-out PSNR rises from 12.09 to 18.52 dB on 520 frames.</p>
-        <h4 class="mt">Neural encoding <span class="muted">(8 brainstem neurons, bits/spike)</span></h4>
-        <div class="hbars" id="cheese-bars" role="img" aria-label="Cheese3D neural encoding: ResNet AE 0.603, BEAST 0.452, SABLE 0.655 bits per spike"></div>
-      </div>
-    </div>
-    <figure class="paper-fig light"><img src="static/images/paper/fig5_cheese3d_recon.jpg" alt="Cheese3D reconstructions from the top-left and top-right views by DA3, VGGT, E-RayZer and SABLE" loading="lazy"></figure>
-    <p class="note">From Figures 5 and 6 and Tables 1 to 3 of the paper. On Cheese3D, DA3 misregisters the two views near the nose, VGGT mixes background into the mouse, and E-RayZer flattens. SABLE separates the mouse from the background in depth.</p>
-  </section>
-
   <section id="bibtex" class="band rise">
     <div class="sec-head">
       <h2>Cite our work</h2>
@@ -392,6 +258,6 @@
 
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/cloud.js?v=1"></script>
-<script src="static/site.js?v=1"></script>
+<script src="static/site.js?v=2"></script>
 </body>
 </html>

@@ -1,6 +1,6 @@
 /* SABLE project page: tabs, reconstruction demos, result charts, model diagram, BibTeX copy.
  * Chart numbers are typed in from the paper (arXiv:2609.36217): Fig. 3B / Table 5 (decoding),
- * Fig. 4B-E (encoding), Table 3 (Cheese3D encoding). Edit the arrays below to change them.
+ * Fig. 4B-E (encoding). Edit the arrays below to change them.
  */
 (function () {
   'use strict';
@@ -103,7 +103,6 @@
     recon.setSession(data, 0);
     showInputs('teaser', data.meta, 0);
     showInputs('recon', data.meta, 0);
-    setArchImages(data.meta);
     setStatus('teaser-status'); setStatus('recon-status');
     startTeaserCycle(data);
   }).catch(function (err) {
@@ -273,89 +272,13 @@
     });
   }
 
-  // Cheese3D encoding (Table 3, mean ± SE over 8 neurons)
-  function drawCheese() {
-    hbars($('cheese-bars'), [
-      { name: 'ResNet AE', v: 0.603, se: 0.144 },
-      { name: 'BEAST', v: 0.452, se: 0.088 },
-      { name: 'SABLE', v: 0.655, se: 0.146, ours: true }
-    ], { min: 0, max: 0.8, step: 0.2, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(1) : v.toFixed(3); } });
-  }
-
   var drawn = {};
   onTab.decoding = (function (prev) { return function () { prev(); if (!drawn.dec) { drawn.dec = 1; drawDec('psnr'); } }; })(onTab.decoding);
   onTab.encoding = (function (prev) { return function () { prev(); if (!drawn.enc) { drawn.enc = 1; drawEnc(); drawSessions(); drawParts(); } }; })(onTab.encoding);
-  var cheeseIO = 'IntersectionObserver' in window ? new IntersectionObserver(function (es) {
-    if (es[0].isIntersecting) { drawCheese(); cheeseIO.disconnect(); }
-  }, { rootMargin: '0px 0px -10% 0px' }) : null;
-  if (cheeseIO) cheeseIO.observe($('cheese-bars')); else drawCheese();
   window.addEventListener('resize', function () {
     if (drawn.dec) drawDec(all('[data-metric].is-active')[0].dataset.metric);
     if (drawn.enc) drawEnc();
-    drawCheese();
   });
-
-  /* ---------- model diagram ---------- */
-  var STAGES = {
-    inputs: ['Two input views', 'Synchronized frames from the left and right IBL cameras, resized to 320 × 320 and split into 16-pixel patches. The views overlap only around the nose, forepaws and wheel.', 'Video frames, no camera calibration', 'Image patches (400 per view)', 'inputs'],
-    dino: ['DINOv3 encoder', 'A DINOv3 ViT-B turns each view into semantic image tokens, plus a per-view [CLS] summary token.', 'Image patches', 'Semantic tokens (768-d)', null],
-    camf: ['Multi-view transformer f', 'An E-RayZer-style transformer alternates within-view and cross-view attention. It reads prepended camera tokens and predicts each camera’s intrinsics and extrinsics.', 'Image tokens of both views', 'Camera poses and intrinsics', null],
-    rays: ['Plücker ray maps', 'The predicted cameras become one Plücker ray per patch. These rays tell the network where each pixel looks in 3D.', 'Predicted cameras', 'Ray tokens', null],
-    fuse: ['Fuse and mask', 'An MLP fuses image and ray tokens. Patches are then masked with learnable mask tokens across both views. E-RayZer masks whole views, but with only two views, dropping one leaves too little geometry and the model collapses to 2D.', 'Semantic and ray tokens', 'Masked token sequence', null],
-    h: ['Multi-view transformer h', 'A second multi-view transformer produces 3D-aware patch embeddings. They are the behavioral representation used for neural encoding and decoding. Both transformers start from a pretrained E-RayZer model.', 'Masked token sequence', '3D patch embeddings', null],
-    g: ['Gaussian decoder g', 'A lightweight linear decoder upsamples each patch embedding into per-pixel 3D Gaussians. Each Gaussian has a position, rotation (quaternion), scale, opacity and spherical-harmonic color.', '3D patch embeddings', 'One Gaussian per pixel', null],
-    cloud: ['Predicted point cloud', 'An explicit and interpretable 3D point cloud of the animal and the rig. It is the same kind of output shown in the demos above.', 'Gaussian parameters', '3D point cloud', null],
-    render: ['Differentiable renderer', 'Gaussian splatting projects the cloud into both cameras with the predicted poses, producing rendered views.', 'Point cloud and predicted cameras', 'Rendered views', 'render'],
-    recon: ['Reconstruction + perceptual loss', 'A masked pixel-level L2 loss plus an L1 loss on VGG-19 features compare the rendered views with the real frames.', 'Rendered and target views', 'Training signal', null],
-    priors: ['Depth and keypoint priors', 'Video Depth Anything gives monocular depth for each view. Lightning Pose keypoints (nose, paws) give cross-view correspondences. Both models are frozen, off-the-shelf tools.', 'Each input view', 'Depth maps and keypoints', 'depth'],
-    merge: ['Lift and merge', 'Each pixel is lifted to a pseudo-3D point (x, y, depth). For each frame, the Kabsch algorithm finds the rigid transform that aligns the keypoints across views. The two clouds are then merged.', 'Depth maps and keypoints', 'Merged pseudo point cloud', null],
-    pseudo: ['Pseudo point cloud', 'A rough but geometry-consistent 3D target. It is used only during training. At test time SABLE needs just the two images.', 'Lifted and aligned points', 'Geometric target', null],
-    geom: ['Geometric loss', 'The geometric loss is the mean squared distance between the predicted and pseudo point clouds, after both are normalized for translation and scale. Without it, rendered views score higher (26.9 vs 26.0 dB PSNR) but the 3D structure degenerates.', 'Predicted and pseudo point clouds', 'Training signal', null]
-  };
-  var ORDER = ['inputs', 'dino', 'camf', 'rays', 'fuse', 'h', 'g', 'cloud', 'render', 'recon', 'priors', 'merge', 'pseudo', 'geom'];
-  var archMeta = null;
-  function setArchImages(meta) {
-    archMeta = meta;
-    var f = meta.frames[0];
-    $('arch-left').setAttribute('href', f.left); $('arch-right').setAttribute('href', f.right);
-    selectStage(currentStage);
-  }
-  var currentStage = 'inputs';
-  var nodes = all('.arch-svg .node');
-  var steps = $('arch-steps');
-  ORDER.forEach(function (k, i) {
-    var b = document.createElement('button');
-    b.type = 'button'; b.className = 'step'; b.dataset.step = k;
-    b.textContent = (i + 1) + ' · ' + STAGES[k][0];
-    b.addEventListener('click', function () { selectStage(k); });
-    steps.appendChild(b);
-  });
-  function media(kind) {
-    if (!kind || !archMeta) return '';
-    var f = archMeta.frames[0], base = f.left.replace(/_left\.jpg$/, '');
-    var pair = function (a, b, cap) { return '<figure><div class="mm-pair"><img src="' + a + '" alt=""><img src="' + b + '" alt=""></div><figcaption>' + cap + '</figcaption></figure>'; };
-    if (kind === 'inputs') return pair(f.left, f.right, 'Held-out mouse A, left and right cameras');
-    if (kind === 'depth') return pair(base + '_depth_left.jpg', base + '_depth_right.jpg', 'Video Depth Anything depth, the same frame');
-    if (kind === 'render') return pair(base + '_render_left.jpg', base + '_render_right.jpg', 'SABLE renders of the same frame');
-    return '';
-  }
-  function selectStage(k) {
-    currentStage = k;
-    var s = STAGES[k];
-    nodes.forEach(function (n) { var on = n.dataset.stage === k; n.classList.toggle('is-on', on); n.setAttribute('aria-pressed', on); });
-    all('.step', steps).forEach(function (b) { b.classList.toggle('is-on', b.dataset.step === k); });
-    $('model-title').textContent = s[0];
-    $('model-desc').textContent = s[1];
-    $('model-in').textContent = s[2];
-    $('model-out').textContent = s[3];
-    $('model-media').innerHTML = media(s[4]);
-    $('model-info').classList.toggle('has-media', !!s[4]);
-  }
-  nodes.forEach(function (n) {
-    n.addEventListener('click', function () { selectStage(n.dataset.stage); });
-    n.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectStage(n.dataset.stage); } });
-  });
-  selectStage('inputs');
 
   /* ---------- BibTeX copy ---------- */
   document.querySelector('.copy-btn').addEventListener('click', function () {

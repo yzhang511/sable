@@ -7,11 +7,11 @@ No build step: edit, commit, push, and Pages redeploys. `.nojekyll` stops Jekyll
 
 ## Files
 
-- `index.html`: the whole page (hero, teaser, contributions, result tabs, model diagram, Cheese3D, BibTeX).
+- `index.html`: the whole page (hero, teaser, contributions, result tabs, BibTeX).
 - `static/style.css`: all styles (same visual language as the NeuroLens page).
 - `static/cloud.js`: z-buffered point-cloud viewer for the real SABLE reconstructions.
-- `static/site.js`: tabs, demos, charts and the clickable model diagram. Chart numbers are typed in
-  from the paper (Fig. 3B / Table 5, Fig. 4B-E, Tables 1 and 3); edit the arrays at the top of each block.
+- `static/site.js`: tabs, demos and charts. Chart numbers are typed in
+  from the paper (Fig. 3B / Table 5, Fig. 4B-E); edit the arrays at the top of each block.
 - `static/data/`: quantized point clouds (`clouds.json` + one `.bin` per held-out IBL session).
 - `static/images/ibl/`: the input frames (and depth / render examples) for those clouds.
 - `static/images/paper/`: crops of paper figures.
