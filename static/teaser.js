@@ -1,6 +1,5 @@
-/* Teaser: real recorded spikes and predicted rates share a clock. Both behavior panels
- * independently illustrate the mapping with the same downsampled reconstruction clip
- * from mouse A. The clip is not trial-aligned or generated from the displayed spikes.
+/* The decoding and encoding rows use distinct Mouse A clips. Within each row,
+ * the cloud and camera strip share a frame. The neural traces loop independently.
  * Neural data covers 64 neurons over 12 held-out test trials of the same session, exported by
  * tools/build_teaser_neural.py. Rasters and rates are colored and grouped by brain area.
  */
@@ -23,6 +22,7 @@
   var AREA_COL = ['#b9a6ff', '#f08bb4', '#5b9bf0', '#7fd3c4', '#e6c65a', '#f6a862'];
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
+  var SPIKE_URL = 'static/data/teaser_spikes.json?v=2';
   var CLIP_URL = 'static/data/teaser_clip.json?v=23';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
@@ -30,7 +30,8 @@
   var PIVOT = [0.05, -0.21, -0.36];   // middle of the mouse, rig and wheel, so the orbit stays centered
   var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 1.7, discrete: true };
   var views = [
-    new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
+    new Cloud.View(document.getElementById('loop-cloud-dec'),
+      Object.assign({}, cloudOpts, { pivot: [0.02, -0.33, -0.22], zoom: 2.45 })),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
   ];
   var panels = [
@@ -161,15 +162,7 @@
     ctx.fillStyle = COL.head; ctx.globalAlpha = 0.9; ctx.fillRect(W - 1.5, 0, 1.5, H); ctx.globalAlpha = 1;
   }
   var inputs = document.getElementById('loop-inputs');
-  var renders = document.getElementById('loop-renders');
   var decoded = document.getElementById('loop-decoded');
-  var source = document.getElementById('loop-source');
-  function updateSource() {
-    renders.hidden = source.value === 'spikes';
-    decoded.hidden = !renders.hidden;
-  }
-  source.addEventListener('change', updateSource);
-  updateSource();
   var inputFrame = -1;
   function drawAll(t) {
     panels.forEach(function (p) { size(p); drawRaster(p, t); });
@@ -180,7 +173,7 @@
     var frameIndex = Math.min(step, cycle - step);
     if (inputFrame !== frameIndex) {
       inputFrame = frameIndex;
-      renders.style.transform = inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
+      decoded.style.transform = inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
     }
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
     views.forEach(function (v) {
@@ -225,15 +218,21 @@
     if (!r.ok) throw new Error('neural clip ' + r.status);
     return r.json();
   });
-  var clipP = fetch(CLIP_URL).then(function (r) {
-    if (!r.ok) throw new Error('cloud clip ' + r.status);
-    return r.json();
-  }).then(Cloud.loadSession);
-  Promise.all([clipP, neuralP]).then(function (res) {
-    var d = res[0];
-    data = d; nF = d.frames.length;
-    views.forEach(function (v) { v.setSession(d, 0); });
-    buildNeurons(res[1]);
+  function loadClip(url) {
+    return fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('cloud clip ' + r.status);
+      return r.json();
+    }).then(Cloud.loadSession);
+  }
+  Promise.all([loadClip(SPIKE_URL), loadClip(CLIP_URL), neuralP, decoded.decode(), inputs.decode()]).then(function (res) {
+    nF = res[0].frames.length;
+    if (nF !== res[1].frames.length || nF < 2 ||
+        [decoded, inputs].some(function (im) { return im.naturalHeight * 2 !== im.naturalWidth * nF; })) {
+      throw new Error('Mismatched cloud and camera frames');
+    }
+    views.forEach(function (v, i) { v.setSession(res[i], 0); });
+    buildNeurons(res[2]);
+    data = res[0];
     status.hidden = true;
     drawAll(clock);
     setPlaying(playing);

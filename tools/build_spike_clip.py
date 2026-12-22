@@ -1,0 +1,239 @@
+"""Export paired Mouse A predictions from a held-out trial. Run in a scratch directory."""
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+from numba import njit
+from PIL import Image, ImageDraw
+from scipy.ndimage import gaussian_filter, maximum_filter, median_filter, minimum_filter
+from scipy.sparse import coo_matrix
+from scipy.sparse.csgraph import connected_components
+from scipy.spatial import cKDTree
+import torch
+import torch.nn.functional as F
+from gsplat.cuda import _torch_impl as gs
+
+SESSION = '4b00df29-3769-43be-bb40-128b1cba6d35'
+ROOT = Path('/work/hdd/bfsr/xdai3/project3d/twoview3d_ckpts/beast_sable/'
+            'ibl_pretrain_restricted_sessions/21047248/latents/img_tokens_compressed') / SESSION
+EST = ROOT / 'img_tokens_compressed_estimated' / SESSION
+MODEL = EST / 'finetuned_decoder_1e-4'
+TRIAL = 12
+BINS = range(0, 60, 6)
+
+
+@njit
+def composite(order, centers, conics, radii, opacity, colors):
+    """Front-to-back CPU splatting on white, matching the SABLE renderer's background."""
+    image = np.zeros((320, 320), np.float32)
+    trans = np.ones_like(image)
+    for i in order:
+        rx, ry = radii[i]
+        if rx <= 0 or ry <= 0 or opacity[i] < 1/255:
+            continue
+        x, y = centers[i]
+        a, b, c = conics[i]
+        for row in range(max(0, int(y)-ry), min(320, int(y)+ry+1)):
+            dy = row + 0.5 - y
+            for col in range(max(0, int(x)-rx), min(320, int(x)+rx+1)):
+                if trans[row, col] < 1e-4:
+                    continue
+                dx = col + 0.5 - x
+                alpha = min(0.999, opacity[i]*np.exp(-0.5*(a*dx*dx + 2*b*dx*dy + c*dy*dy)))
+                if alpha >= 1/255:
+                    image[row, col] += trans[row, col]*alpha*colors[i]
+                    trans[row, col] *= 1-alpha
+    return image + trans
+
+
+def render(xyz, g, poses, intr):
+    cov, _ = gs._quat_scale_to_covar_preci(
+        g[:, 54:58], (g[:, 51:54]-3).clamp(-10, -2).exp(), compute_preci=False)
+    opacity = (g[:, 58]-2).clamp_min(-10).sigmoid()
+    K = torch.eye(3).repeat(2, 1, 1)
+    K[:, [0, 1, 0, 1], [0, 1, 2, 2]] = intr
+    radii, xy, depth, conic, _ = gs._fully_fused_projection(
+        xyz, cov, poses.inverse(), K, 320, 320, near_plane=0.2)
+    views = []
+    for i in range(2):
+        color = gs._spherical_harmonics(3, xyz-poses[i, :3, 3], g[:, 3:51].reshape(-1, 16, 3))
+        gray = (color+0.5).clamp_min(0).mean(-1)
+        views.append(composite(depth[i].argsort().numpy(), xy[i].numpy(), conic[i].numpy(),
+                               radii[i].numpy(), opacity.numpy(), gray.numpy()))
+    return np.clip(np.stack(views)*255, 0, 255).astype('uint8')
+
+
+@torch.inference_mode()
+def decode():
+    saved = np.load(EST / 'test' / f'img_tokens_estimated_neuraltrial{TRIAL:04}.npz')
+    meta = json.loads(saved['meta_json'].item())
+    assert meta['split'] == 'test' and not meta['mean_baseline'] and meta['trial_row_in_split'] == TRIAL
+    cameras = np.load(ROOT / 'img_tokens_camera_parameters.npz')
+    np.testing.assert_allclose(saved['trial_interval'], cameras['test_intervals'][TRIAL])
+    metrics = np.load(MODEL / 'decode_saved_latents/psnr_ssim_metrics.npz')
+    assert metrics['neural_trial_idx'][TRIAL] == TRIAL
+    print('Saved test PSNR', metrics['psnr'][TRIAL].mean(), saved['trial_interval'])
+    tokens = torch.from_numpy(saved['z'][0])
+    weights = torch.load(MODEL / 'finetuned_decoder_best.ckpt', weights_only=True,
+                         mmap=True, map_location='cpu')['state_dict']
+    y, x = torch.meshgrid(torch.arange(320), torch.arange(320), indexing='ij')
+    for t in BINS:
+        def camera(key):
+            return torch.from_numpy(cameras['test_'+key+'_out'][TRIAL, t]).float()
+
+        # Sable.predict_frame_from_all_tokens, in pixel order for point sampling.
+        norm = F.layer_norm(tokens[t], (768,), weights['image_token_decoder.0.weight'])
+        raw = F.linear(norm, weights['image_token_decoder.1.weight'])
+        g = raw.reshape(2, 20, 20, 16, 16, 59).permute(0, 1, 3, 2, 4, 5).reshape(-1, 59)
+        pose = camera('c2w_input')
+        fx, fy, cx, cy = (camera('fxfycxcy_input')*320).T[:, :, None, None]
+        rays = torch.stack(((x+0.5-cx)/fx, (y+0.5-cy)/fy, torch.ones(2, 320, 320)), -1)
+        rays = F.normalize(rays.reshape(2, -1, 3) @ pose[:, :3, :3].mT, dim=-1)
+        depth = g[:, :3].mean(-1).sigmoid().reshape(2, -1, 1)*8
+        xyz = (pose[:, None, :3, 3] + rays*depth).reshape(-1, 3)
+        assert torch.isfinite(xyz).all()
+        images = render(xyz, g, camera('c2w_target'), camera('fxfycxcy_target'))
+        print(t, images.mean(), images.std())
+        np.savez(f'frame{t}.npz', xyz=xyz.numpy(), pose=pose.numpy(), images=images)
+
+
+def region_masks():
+    """Label the head-fixed scene in each 320px view.
+
+    Returns:
+        Integer array (2, 320, 320): 0 unused, 1 mouse, 2 head plate and post, 3 wheel.
+    """
+    mouse = ([(40, 88), (78, 34), (98, 30), (142, 40), (150, 58), (258, 60), (250, 110),
+              (214, 176), (150, 182), (78, 192), (88, 160), (94, 122), (58, 116)],
+             [(300, 92), (270, 48), (240, 40), (196, 46), (190, 78), (68, 84), (80, 140),
+              (124, 196), (180, 200), (252, 200), (228, 170), (222, 140), (280, 124)])
+    rig = ([[(142, 22), (320, 18), (320, 60), (166, 58), (142, 50)],
+            [(278, 60), (320, 60), (320, 320), (278, 320)]],
+           [[(0, 38), (188, 28), (196, 46), (190, 72), (0, 80)],
+            [(0, 80), (52, 86), (56, 320), (0, 320)]])
+    wheel = ([(74, 196), (100, 180), (214, 176), (256, 230), (278, 320), (52, 320), (56, 250)],
+             [(124, 196), (252, 200), (284, 236), (300, 320), (72, 320), (92, 240)])
+    labels = []
+    for side in range(2):
+        image = Image.new('L', (320, 320))
+        draw = ImageDraw.Draw(image)
+        draw.polygon(wheel[side], fill=3)
+        draw.polygon(mouse[side], fill=1)
+        for polygon in rig[side]:
+            draw.polygon(polygon, fill=2)
+        labels.append(np.asarray(image))
+    return np.stack(labels)
+
+
+def clean(xyz, poses, labels):
+    """Denoise depth along each camera ray and remove camera drift between frames.
+
+    Args:
+        xyz: Predicted Gaussian centers (frames, 2, 320, 320, 3).
+        poses: Camera-to-world input poses (frames, 2, 4, 4).
+        labels: Scene regions from region_masks.
+
+    Returns:
+        Cleaned centers and a mask of samples on continuous surfaces.
+    """
+    origin = poses[:, :, None, None, :3, 3]
+    depth = np.linalg.norm(xyz-origin, axis=-1)
+    rays = (xyz-origin)/depth[..., None]
+    smooth = median_filter(depth, (1, 1, 9, 9))
+    # a depth jump inside a small window marks a flying pixel at a silhouette
+    jump = maximum_filter(smooth, (1, 1, 5, 5))-minimum_filter(smooth, (1, 1, 5, 5))
+    valid = (jump < 0.12) & (smooth < 1.6)
+    # average within a surface only, so silhouettes stay sharp
+    weight = gaussian_filter(valid.astype(float), (0, 0, 2.5, 2.5))
+    smooth = gaussian_filter(np.where(valid, smooth, 0), (0, 0, 2.5, 2.5))/np.maximum(weight, 1e-3)
+    points = origin+rays*smooth[..., None]
+    # the head and plate are fixed, so their rigid motion is camera drift
+    rows = np.arange(320)[None, :, None]
+    fixed = (labels == 2) | ((labels == 1) & (rows < 110))
+    ref = len(points)//2
+    for t in range(len(points)):
+        for side in range(2):
+            use = fixed[side] & valid[t, side] & valid[ref, side]
+            src, dst = points[t, side][use], points[ref, side][use]
+            a, b = src.mean(0), dst.mean(0)
+            u, _, vt = np.linalg.svd((src-a).T @ (dst-b))
+            rot = u @ np.diag([1, 1, np.sign(np.linalg.det(u @ vt))]) @ vt
+            points[t, side] = (points[t, side]-a) @ rot+b
+    return points, valid
+
+
+def pack():
+    """Clean and sample both decoded views, then quantize them for cloud.js."""
+    out = Path(__file__).resolve().parents[1] / 'static'
+    frames = [np.load(f'frame{t}.npz') for t in BINS]
+    images = np.stack([f['images'] for f in frames])
+    sheet = np.concatenate([np.hstack(im) for im in images])
+    Image.fromarray(sheet).save(out / 'images/ibl/teaser-spikes.webp', quality=92)
+
+    labels = region_masks()
+    xyz = np.stack([f['xyz'] for f in frames]).reshape(-1, 2, 320, 320, 3)
+    xyz, valid = clean(xyz, np.stack([f['pose'] for f in frames]), labels)
+
+    # keep the same pixels over time, denser on the mouse, ordered mouse, rig, wheel
+    # one random pixel per cell avoids visible scan lines
+    rng = np.random.default_rng(12)
+    grids = []
+    for step in (3, 4):
+        cells = np.arange(0, 320-step, step)
+        row, col = np.meshgrid(cells, cells, indexing='ij')
+        grid = np.zeros((2, 320, 320), bool)
+        for side in range(2):
+            grid[side, row+rng.integers(step, size=row.shape),
+                 col+rng.integers(step, size=col.shape)] = True
+        grids.append(grid)
+    keep = np.where(labels == 1, *grids) & (labels > 0) & (valid.mean(0) >= 0.7)
+    idx = np.flatnonzero(keep)
+    idx = idx[np.argsort(labels.ravel()[idx], kind='stable')]
+    region = labels.ravel()[idx]
+    # dark fur and tire are real surfaces: lift them to the viewer's visible minimum
+    lum = np.maximum(images.reshape(len(frames), -1)[:, idx], 16)
+    lum[~valid.reshape(len(frames), -1)[:, idx]] = 0
+
+    # flip OpenCV y,z to the viewer convention
+    flip = np.array([1, -1, -1])
+    xyz = xyz.reshape(len(frames), -1, 3)[:, idx]*flip
+    center = np.median(xyz[0, region == 1], axis=0)
+    cameras = frames[0]['pose'][:, :3, 3]*flip
+    z = (cameras-center).mean(0)
+    z[1] = 0
+    z /= np.linalg.norm(z)
+    up = np.array([0, 1, 0])
+    coords = (xyz-center) @ np.stack([np.cross(up, z), up, z]).T
+    coords /= np.percentile(np.linalg.norm(coords[0], axis=-1), 95)
+    # drop leftover strays: small groups detached from the scene in the same frame
+    for points, light in zip(coords, lum):
+        shown = np.flatnonzero(light)
+        pairs = cKDTree(points[shown]).query_pairs(0.07, output_type='ndarray')
+        graph = coo_matrix((np.ones(len(pairs)), pairs.T), shape=(len(shown),)*2)
+        group = connected_components(graph, directed=False)[1]
+        light[shown[np.bincount(group)[group] < 150]] = 0
+    coords[lum == 0] = 0
+    scale = float(np.abs(coords).max()/32767)
+    blob = bytearray((idx >= 320*320).astype('u1').tobytes())
+    blob.extend(bytes(-len(blob) % 4))
+    rows = []
+    for t, points, light in zip(BINS, coords, lum):
+        q = np.rint(points/scale).astype('<i2')
+        rows.append(dict(bin=t, xyz_offset=len(blob), lum_offset=len(blob)+q.nbytes, cams=[]))
+        blob.extend(q.tobytes() + light.tobytes())
+        blob.extend(bytes(-len(blob) % 4))
+    meta = dict(session='teaser-spikes', source_session=SESSION, test_trial=TRIAL,
+                file='static/data/teaser_spikes.bin', version=2, n_points=len(idx),
+                rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
+                scale=scale, frames=rows)
+    (out / 'data/teaser_spikes.bin').write_bytes(blob)
+    (out / 'data/teaser_spikes.json').write_text(json.dumps(meta, separators=(',', ':'))+'\n')
+    print(len(idx), meta['rig_start'], meta['wheel_start'], coords.reshape(-1, 3).min(0),
+          coords.reshape(-1, 3).max(0))
+
+
+if __name__ == '__main__':
+    if '--pack' not in sys.argv:
+        decode()
+    pack()
