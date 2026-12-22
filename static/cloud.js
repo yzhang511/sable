@@ -271,8 +271,8 @@
       if (x0 < 0 || y0 < 0 || x0 + s > w || y0 + s > h) continue;
       var col = view[i] ? lut1[l] : lut0[l];
       if (this.discrete) {
-        // Monochrome depth cue, independent of the source image exposure.
-        var gray = Math.max(78, Math.min(255, Math.round(175 + 179 * z2)));
+        // Use original luminance and depth to separate overlapping surfaces.
+        var gray = Math.max(78, Math.min(255, Math.round(85 + 0.85 * l + 83 * z2)));
         col = (255 << 24) | gray * 0x010101;
       }
       for (var yy = 0; yy < s; yy++) {
