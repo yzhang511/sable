@@ -23,11 +23,11 @@
   var AREA_COL = ['#b9a6ff', '#f08bb4', '#5b9bf0', '#7fd3c4', '#e6c65a', '#f6a862'];
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
-  var CLIP_URL = 'static/data/teaser_clip.json?v=3';
-  // Orbit just above the left camera, keeping both paws and the muzzle visible.
-  var YAW = 0.0, PITCH = 0.12;
-  var SWAY = 0.13, SWAY_PERIOD = 10;
-  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.78, soft: true };
+  var CLIP_URL = 'static/data/teaser_clip.json?v=4';
+  // Sweep from one profile through the front to the other, easing at each end.
+  var YAW = -Math.PI / 2, PITCH = 0.14;
+  var ORBIT_PERIOD = 18;
+  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.67, soft: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
@@ -38,7 +38,7 @@
   ];
   panels.forEach(function (p) { p.ctx = p.cv.getContext('2d'); });
   var data = null, nF = 0, D = 0, nBins = 0, fps = 60, trialSec = 1, neurons = [], areas = [];
-  var playing = !reduce, clock = WINDOW, cloudClock = 0, swayClock = 0;
+  var playing = !reduce, clock = WINDOW, cloudClock = 0, orbitClock = 0;
 
   /* ---------- real neural activity (static/data/neural_<session>.json) ---------- */
   var seed = 7;   // seeded jitter, so the raster is identical on every load
@@ -171,7 +171,7 @@
       x = nF - 1 - end * end * (2 - end);
     }
     var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
-    var yaw = YAW + SWAY * Math.sin(2 * Math.PI * swayClock / SWAY_PERIOD);
+    var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
     views.forEach(function (v) { v.yaw = yaw; v.setBlend(k, (k + 1) % nF, u); });
   }
 
@@ -190,7 +190,7 @@
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
     clock += dt; if (clock > D + WINDOW) clock -= D;
     cloudClock = (cloudClock + dt) % (2 * (nF - 1) * SEG);
-    swayClock = (swayClock + dt) % SWAY_PERIOD;
+    orbitClock = (orbitClock + dt) % ORBIT_PERIOD;
     drawAll(clock);
     kick();
   }
