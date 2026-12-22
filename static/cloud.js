@@ -140,7 +140,10 @@
     var fa = this.data.frames[a].xyz, fb = this.data.frames[b].xyz, s = this.data.meta.scale, cur = this.cur;
     for (var i = 0; i < cur.length; i++) cur[i] = (fa[i] + (fb[i] - fa[i]) * u) * s;
     this.frameIdx = u < 0.5 ? a : b;
-    this.lum = this.data.frames[this.frameIdx].lum;
+    var la = this.data.frames[a].lum, lb = this.data.frames[b].lum;
+    if (!this.blendedLum || this.blendedLum.length !== la.length) this.blendedLum = new Uint8Array(la.length);
+    for (var j = 0; j < la.length; j++) this.blendedLum[j] = Math.round(la[j] + u * (lb[j] - la[j]));
+    this.lum = this.blendedLum;
     this.tween = 1;
     this.dirty = true;
     this._kick();

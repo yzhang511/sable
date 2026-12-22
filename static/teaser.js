@@ -1,14 +1,7 @@
-/* Teaser: decoding and encoding between neural activity and SABLE's 3D behavior, in real time.
- *
- * Two stacked rows share one clock:
- * - Decode: recorded spikes scroll in (NeuroLens-style raster, playhead at the right edge) and
- *   SABLE's 3D point cloud plays the matching behavior.
- * - Encode: the same 3D behavior plays and the predicted firing rates scroll in as a heat map.
- * The clouds are one continuous run of real SABLE reconstructions of held-out mouse A
- * (static/data/teaser_clip.*, cleaned by tools/build_teaser_clip.py), played back and forth on
- * their own clock and not matched to the trials shown. Both cameras' points are shown fused,
- * with soft shading, from one viewpoint with a small slow sway; they are not interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
- * rates of 64 neurons over 12 held-out test trials of the same session, exported by
+/* Teaser: real recorded spikes and predicted rates share a clock. Both behavior panels
+ * independently illustrate the mapping with the same stabilized reconstruction clip
+ * from mouse A. The clip is not trial-aligned or generated from the displayed spikes.
+ * Neural data covers 64 neurons over 12 held-out test trials of the same session, exported by
  * tools/build_teaser_neural.py. Rasters and rates are colored and grouped by brain area.
  */
 (function () {
@@ -31,11 +24,52 @@
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
   var CLIP_URL = 'static/data/teaser_clip.json?v=2';
-  // both cameras' points fused into one cloud, seen from beside the right camera and slightly
+  // Right-camera 3D points, seen from beside the right camera and slightly
   // below, where the head, eye, front paw and wheel read best; soft = depth fog + edge shading
-  var YAW = 0.8, PITCH = -0.32;
-  var SWAY = 0.18, SWAY_PERIOD = 14;   // small slow sway around that view, for depth (parallax)
-  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.6, soft: true };
+  var YAW = 0.88, PITCH = -0.22;
+  var SWAY = 0.12, SWAY_PERIOD = 14;   // small slow sway around that view, for depth (parallax)
+  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 2.06, soft: true };
+  // The two predictions disagree at the muzzle. Keep the clearer right-camera
+  // surface and use one fixed crop in reference-frame screen coordinates for
+  // this clip. Pixel indices persist across frames, so the mask never flickers.
+  function stabilizeClip(raw) {
+    var scale = raw.meta.scale, ref = raw.frames[0].xyz, points = [];
+    var cy = Math.cos(YAW), sy = Math.sin(YAW), cp = Math.cos(PITCH), sp = Math.sin(PITCH);
+    for (var i = 0; i < raw.n; i++) {
+      if (raw.viewId[i] !== 1) continue;
+      var j = 3 * i, x = ref[j] * scale, y = ref[j + 1] * scale, z = ref[j + 2] * scale;
+      var depth = z * cy - x * sy;
+      var magnification = 370 / (3.4 - depth * cp - y * sp);
+      var u = (x * cy + z * sy) * magnification;
+      var v = (depth * sp - y * cp) * magnification;
+      // Exclude the vertical support, upper clamp, spout and floor.
+      if (u < -27 || u > 82 || v < -38 || v > 88 ||
+          (v < -12 - Math.max(0, Math.min(23, (u - 9) * 1.15, (72 - u) * 1.25))) || (u > 53 && v > 18)) continue;
+      // Anchor the head-fixed region, tapering to full motion at the paws.
+      var weight = Math.max(0, Math.min(1, (v - 8) / 38));
+      points.push({ index: i, motion: weight * weight * (3 - 2 * weight) });
+    }
+    var frames = raw.frames.map(function (frame) {
+      var xyz = new Float32Array(points.length * 3), lum = new Uint8Array(points.length);
+      points.forEach(function (point, k) {
+        var i = point.index, w = point.motion;
+        for (var axis = 0; axis < 3; axis++) {
+          var j = 3 * i + axis;
+          xyz[3 * k + axis] = ref[j] + w * (frame.xyz[j] - ref[j]);
+        }
+        // Recenter the cropped cloud and lift detail in dark fur.
+        xyz[3 * k] -= 0.14 / scale;
+        xyz[3 * k + 1] += 0.20 / scale;
+        xyz[3 * k + 2] -= 0.17 / scale;
+        var base = raw.frames[0].lum[i];
+        var value = base + w * (frame.lum[i] - base);
+        lum[k] = value < 16 ? 0 : 250 * Math.pow(value / 255, 0.58);
+      });
+      return { xyz: xyz, lum: lum };
+    });
+    return { meta: raw.meta, n: points.length, frames: frames, viewId: new Uint8Array(points.length).fill(1) };
+  }
+
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
@@ -173,6 +207,11 @@
     // the clip plays forward then backward, so the loop has no jump
     var x = cloudClock / SEG % (2 * (nF - 1));
     if (x > nF - 1) x = 2 * (nF - 1) - x;
+    if (x < 1) x = x * x * (2 - x);
+    if (x > nF - 2) {
+      var end = nF - 1 - x;
+      x = nF - 1 - end * end * (2 - end);
+    }
     var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
     var yaw = YAW + SWAY * Math.sin(2 * Math.PI * swayClock / SWAY_PERIOD);
     views.forEach(function (v) { v.yaw = yaw; v.setBlend(k, (k + 1) % nF, u); });
@@ -215,7 +254,7 @@
     return r.json();
   }).then(Cloud.loadSession);
   Promise.all([clipP, neuralP]).then(function (res) {
-    var d = res[0];
+    var d = stabilizeClip(res[0]);
     data = d; nF = d.frames.length;
     views.forEach(function (v) { v.setSession(d, 0); });
     buildNeurons(res[1]);
