@@ -150,19 +150,17 @@ def clean(xyz, poses, labels):
     # average within a surface only, so silhouettes stay sharp
     weight = gaussian_filter(valid.astype(float), (0, 0, 2.5, 2.5))
     smooth = gaussian_filter(np.where(valid, smooth, 0), (0, 0, 2.5, 2.5))/np.maximum(weight, 1e-3)
-    points = origin+rays*smooth[..., None]
-    # the head and plate are fixed, so their rigid motion is camera drift
+    # The real cameras are fixed, so frame-to-frame pose changes are prediction drift.
+    # Place every frame from one reference pose, which keeps each point on its own
+    # image pixel, and cancel depth scale changes using the fixed head and plate.
+    ref = len(xyz)//2
     rows = np.arange(320)[None, :, None]
     fixed = (labels == 2) | ((labels == 1) & (rows < 85))
-    ref = len(points)//2
-    for t in range(len(points)):
-        for side in range(2):
+    for side in range(2):
+        for t in range(len(xyz)):
             use = fixed[side] & valid[t, side] & valid[ref, side]
-            src, dst = points[t, side][use], points[ref, side][use]
-            a, b = src.mean(0), dst.mean(0)
-            u, _, vt = np.linalg.svd((src-a).T @ (dst-b))
-            rot = u @ np.diag([1, 1, np.sign(np.linalg.det(u @ vt))]) @ vt
-            points[t, side] = (points[t, side]-a) @ rot+b
+            smooth[t, side] *= np.median(smooth[ref, side][use]/smooth[t, side][use])
+    points = origin[ref]+rays[ref]*smooth[..., None]
     # the two predicted poses disagree slightly: shift each view as a rigid whole so
     # that both observations of the nose tip meet halfway
     tips = [np.median(points[ref, side, y-6:y+7, x-6:x+7].reshape(-1, 3), axis=0)
@@ -250,7 +248,7 @@ def pack():
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session='teaser-spikes', source_session=SESSION, test_trial=TRIAL,
-                file='static/data/teaser_spikes.bin', version=3, n_points=len(idx),
+                file='static/data/teaser_spikes.bin', version=4, n_points=len(idx),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / 'data/teaser_spikes.bin').write_bytes(blob)

@@ -16,13 +16,13 @@
   var WINDOW = 4;         // s of activity visible in the raster
   var FLASH = 0.25;       // s a spike stays lit after the playhead
   var FADE_FRAC = 0.3;    // leftmost fraction of the raster that fades out
-  var NEURAL_URL = 'static/data/neural_4b00df29.json?v=3';
+  var NEURAL_URL = 'static/data/neural_4b00df29.json?v=4';
   var COL = { bg: '#07080b', head: '#ececf1' };
   // one color per brain area, in the order of the clip's `areas`
   var AREA_COL = ['#b9a6ff', '#f08bb4', '#5b9bf0', '#7fd3c4', '#e6c65a', '#f6a862'];
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
-  var SPIKE_URL = 'static/data/teaser_spikes.json?v=3';
+  var SPIKE_URL = 'static/data/teaser_spikes.json?v=4';
   var CLIP_URL = 'static/data/teaser_clip.json?v=23';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
