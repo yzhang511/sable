@@ -64,7 +64,7 @@ def flying_mask(points: np.ndarray) -> np.ndarray:
     return out
 
 
-def build(out_dir: Path, views: tuple[int, ...] = (1,)) -> dict:
+def build(out_dir: Path, views: tuple[int, ...] = (0, 1)) -> dict:
     """Export the cleaned clip.
 
     Args:
@@ -155,7 +155,7 @@ def main() -> None:
         help='site static directory',
     )
     parser.add_argument(
-        '--views', type=int, nargs='+', default=[1], help='camera views to keep (0 left, 1 right)',
+        '--views', type=int, nargs='+', default=[0, 1], help='camera views to keep (0 left, 1 right)',
     )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')

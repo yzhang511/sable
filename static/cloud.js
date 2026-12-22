@@ -69,6 +69,9 @@
     this.yaw = this.baseYaw;
     this.pitch = this.basePitch;
     this.onFrame = opts.onFrame || null;
+    // viewMix: when set (0..1), show view-1 points with that probability and view-0 points with
+    // the rest, as a stable per-point dither, to cross-fade between the two cameras' surfaces
+    this.viewMix = opts.viewMix != null ? opts.viewMix : null;
     this.data = null;
     this.frameIdx = 0;
     this.tween = 1;
@@ -236,10 +239,14 @@
         lut0[v] = lut1[v] = (255 << 24) | (g << 16) | (g << 8) | g;
       }
     }
-    var spacing = GRID_STEP * 1.25 * f;
+    var spacing = GRID_STEP * 1.25 * f, mix = this.viewMix;
     for (var i = 0; i < n; i++) {
       var l = lum[i];
       if (l < MIN_LUM) continue;
+      if (mix !== null) {
+        var hv = (Math.imul(i, 2654435761) >>> 0) / 4294967296;
+        if (view[i] ? hv >= mix : hv >= 1 - mix) continue;
+      }
       var x = cur[3 * i], y = cur[3 * i + 1], z = cur[3 * i + 2];
       var x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
       var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
