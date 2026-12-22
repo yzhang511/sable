@@ -64,7 +64,7 @@
     }
     buildLegends();
   }
-  // legend under each neural panel: brain area colors, with the number of neurons shown
+  // shared legend below both rows: brain area colors, with the number of neurons shown
   function buildLegends() {
     Array.prototype.slice.call(fig.querySelectorAll('.loop-legend')).forEach(function (el) {
       el.textContent = '';
@@ -159,6 +159,8 @@
     ctx.fillStyle = g; ctx.fillRect(W - 28, 0, 28, H);
     ctx.fillStyle = COL.head; ctx.globalAlpha = 0.9; ctx.fillRect(W - 1.5, 0, 1.5, H); ctx.globalAlpha = 1;
   }
+  var inputs = document.getElementById('loop-inputs');
+  var inputFrame = -1;
   function drawAll(t) {
     panels.forEach(function (p) { size(p); drawRaster(p, t); });
     // the cloud loops on its own clock; it is not matched to these trials
@@ -166,6 +168,12 @@
     var x = cloudClock / SEG % (2 * (nF - 1));
     if (x > nF - 1) x = 2 * (nF - 1) - x;
     var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
+    // The two original cameras share one sprite row per reconstruction.
+    var frameIndex = Math.round(x);
+    if (inputFrame !== frameIndex) {
+      inputFrame = frameIndex;
+      inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
+    }
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
     views.forEach(function (v) {
       v.yaw = yaw;
