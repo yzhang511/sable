@@ -13,7 +13,7 @@
   var playBtn = document.getElementById('loop-play');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var SEG = 0.22;          // s per reconstructed frame of the clip (slowed down)
+  var SEG = 0.10;         // seconds per shared camera and cloud frame
   var WINDOW = 4;         // s of activity visible in the raster
   var FLASH = 0.25;       // s a spike stays lit after the playhead
   var FADE_FRAC = 0.3;    // leftmost fraction of the raster that fades out
@@ -26,7 +26,7 @@
   var CLIP_URL = 'static/data/teaser_clip.json?v=23';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
-  var ORBIT_PERIOD = 24;
+  var ORBIT_PERIOD = 12;
   var PIVOT = [0.05, -0.21, -0.36];   // middle of the mouse, rig and wheel, so the orbit stays centered
   var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 1.7, discrete: true };
   var views = [
@@ -175,11 +175,9 @@
     panels.forEach(function (p) { size(p); drawRaster(p, t); });
     // the cloud loops on its own clock; it is not matched to these trials
     // the clip plays forward then backward, so the loop has no jump
-    var x = cloudClock / SEG % (2 * (nF - 1));
-    if (x > nF - 1) x = 2 * (nF - 1) - x;
-    var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
-    // The two original cameras share one sprite row per reconstruction.
-    var frameIndex = Math.round(x);
+    var cycle = 2 * (nF - 1);
+    var step = Math.floor(cloudClock / SEG + 1e-9) % cycle;
+    var frameIndex = Math.min(step, cycle - step);
     if (inputFrame !== frameIndex) {
       inputFrame = frameIndex;
       renders.style.transform = inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
@@ -188,7 +186,10 @@
     views.forEach(function (v) {
       v.yaw = yaw;
       v.pitch = PITCH + 0.16 * Math.sin(yaw) ** 2;
-      v.setBlend(k, k + 1, u);
+      v.setFrame(frameIndex, false);
+      // Paint with the camera strips in this animation frame.
+      v.render();
+      v.dirty = false;
     });
   }
 
