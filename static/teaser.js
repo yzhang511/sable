@@ -4,9 +4,9 @@
  * - Decode: recorded spikes scroll in (NeuroLens-style raster, playhead at the right edge) and
  *   SABLE's 3D point cloud plays the matching behavior.
  * - Encode: the same 3D behavior plays and the predicted firing rates scroll in as a heat map.
- * The clouds are the real SABLE reconstructions of held-out mouse A (static/data, via
- * SableCloud), looping on their own clock and not matched to the trials shown; they are not
- * interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
+ * The clouds are one continuous run of real SABLE reconstructions of held-out mouse A
+ * (static/data/teaser_clip.*, cleaned by tools/build_teaser_clip.py), played back and forth on
+ * their own clock and not matched to the trials shown; they are not interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
  * rates of 64 neurons over 12 held-out test trials of the same session, exported by
  * tools/build_teaser_neural.py.
  */
@@ -19,14 +19,15 @@
   var playBtn = document.getElementById('loop-play');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var SEG = 1.5;          // s between saved cloud moments
+  var SEG = 0.3;          // s per reconstructed frame of the clip (slowed down)
   var WINDOW = 4;         // s of activity visible in the raster
   var FLASH = 0.25;       // s a spike stays lit after the playhead
   var FADE_FRAC = 0.3;    // leftmost fraction of the raster that fades out
   var NEURAL_URL = 'static/data/neural_4b00df29.json?v=2';
   var COL = { bg: '#07080b', ink: '#d6d9e2', head: '#ececf1', heat: [240, 163, 94] };
 
-  var cloudOpts = { interactive: false, spin: false, yaw: 0.45, pitch: 0.14, zoom: 1.6 };
+  var CLIP_URL = 'static/data/teaser_clip.json?v=1';
+  var cloudOpts = { interactive: false, spin: false, yaw: 0.75, pitch: 0.1, zoom: 1.75 };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
@@ -68,7 +69,6 @@
     var a = nr.pred[(k + nBins) % nBins], b = nr.pred[(k + 1) % nBins];
     return a + (b - a) * u;
   }
-  function smoother(u) { return u * u * u * (u * (u * 6 - 15) + 10); }
 
   /* ---------- drawing ---------- */
   var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -134,7 +134,10 @@
   function drawAll(t) {
     panels.forEach(function (p) { size(p); drawRaster(p, t); });
     // the cloud loops on its own clock; it is not matched to these trials
-    var Dc = nF * SEG, tt = cloudClock % Dc, k = Math.floor(tt / SEG) % nF, u = smoother(tt / SEG - Math.floor(tt / SEG));
+    // the clip plays forward then backward, so the loop has no jump
+    var x = cloudClock / SEG % (2 * (nF - 1));
+    if (x > nF - 1) x = 2 * (nF - 1) - x;
+    var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
     views.forEach(function (v) { v.setBlend(k, (k + 1) % nF, u); });
   }
 
@@ -152,7 +155,7 @@
     if (!playing || !visible || document.hidden) { last = null; return; }
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
     clock += dt; if (clock > D + WINDOW) clock -= D;
-    cloudClock = (cloudClock + dt) % (nF * SEG);
+    cloudClock = (cloudClock + dt) % (2 * (nF - 1) * SEG);
     drawAll(clock);
     kick();
   }
@@ -169,7 +172,11 @@
     if (!r.ok) throw new Error('neural clip ' + r.status);
     return r.json();
   });
-  Promise.all([Cloud.load().then(function (m) { return Cloud.loadSession(m.sessions[0]); }), neuralP]).then(function (res) {
+  var clipP = fetch(CLIP_URL).then(function (r) {
+    if (!r.ok) throw new Error('cloud clip ' + r.status);
+    return r.json();
+  }).then(Cloud.loadSession);
+  Promise.all([clipP, neuralP]).then(function (res) {
     var d = res[0];
     data = d; nF = d.frames.length;
     views.forEach(function (v) { v.setSession(d, 0); });
