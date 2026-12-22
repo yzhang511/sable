@@ -27,7 +27,8 @@
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
   var ORBIT_PERIOD = 24;
-  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.42, discrete: true };
+  var PIVOT = [0.05, -0.21, -0.36];   // middle of the mouse, rig and wheel, so the orbit stays centered
+  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 1.7, discrete: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)

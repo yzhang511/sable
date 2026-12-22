@@ -76,6 +76,8 @@
     // buffer), which makes the shape of a point cloud far easier to read
     this.soft = !!opts.soft;
     this.discrete = !!opts.discrete;
+    // pivot: world point the view turns around, drawn at the center of the canvas
+    this.pivot = opts.pivot || [0, 0, 0];
     this.data = null;
     this.frameIdx = 0;
     this.tween = 1;
@@ -253,7 +255,7 @@
     var cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     var D = this.discrete ? 5.4 : 3.4;
     var f = Math.min(w, h) * 1.05 * this.zoom;
-    var ox = w / 2, oy = this.discrete ? h * 0.34 : h / 2;
+    var ox = w / 2, oy = h / 2, pivot = this.pivot;
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
     var byCam = this.colorMode === 'camera';
     // little-endian RGBA packed as ABGR
@@ -282,7 +284,7 @@
         var hv = (Math.imul(i, 2654435761) >>> 0) / 4294967296;
         if (view[i] ? hv >= mix : hv >= 1 - mix) continue;
       }
-      var x = cur[3 * i], y = cur[3 * i + 1], z = cur[3 * i + 2];
+      var x = cur[3 * i] - pivot[0], y = cur[3 * i + 1] - pivot[1], z = cur[3 * i + 2] - pivot[2];
       var x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
       var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
       var d = D - z2;
@@ -407,7 +409,9 @@
 
   View.prototype._drawCams = function (cy, sy, cp, sp, D, f, ox, oy, dpr) {
     var cams = this.data.frames[this.frameIdx].cams, ctx = this.ctx;
+    var pivot = this.pivot;
     var proj = function (q) {
+      q = [q[0] - pivot[0], q[1] - pivot[1], q[2] - pivot[2]];
       var x1 = q[0] * cy + q[2] * sy, z1 = -q[0] * sy + q[2] * cy;
       var y2 = q[1] * cp - z1 * sp, z2 = q[1] * sp + z1 * cp, d = D - z2;
       return [ox + f * x1 / d, oy - f * y2 / d];
