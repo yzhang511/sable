@@ -18,8 +18,8 @@
   var seed = 5;
   function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
 
-  // Warm fur with a darker nose for contrast on white.
-  var APRICOT = [255, 174, 83], ORANGE = [244, 99, 12], DEEP = [106, 41, 9];
+  // Blue fur with a darker nose for contrast on white.
+  var SKY = [100, 190, 255], COBALT = [43, 105, 245], DEEP = [13, 39, 100];
 
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -74,16 +74,16 @@
                  field([p[0], p[1], p[2] + e])[0] - field([p[0], p[1], p[2] - e])[0]]);
   }
 
-  // fur tone: apricot belly, chin, inner ears and feet; orange back, head and tail
+  // fur tone: sky blue belly, chin, inner ears and feet; cobalt back, head and tail
   function tone(p, g, pi) {
-    if (g === 'foot') return APRICOT;
-    if (g === 'tail') return ORANGE;
+    if (g === 'foot') return SKY;
+    if (g === 'tail') return COBALT;
     if (g === 'ear') {
       var pr = prims[pi], d = rotZ(sub(p, pr.c), -pr.rz);
-      return d[2] > 0 && Math.hypot(d[0] / pr.r[0], d[1] / pr.r[1]) < 0.72 ? APRICOT : ORANGE;
+      return d[2] > 0 && Math.hypot(d[0] / pr.r[0], d[1] / pr.r[1]) < 0.72 ? SKY : COBALT;
     }
-    if (g === 'head') return p[1] < 0.06 || (p[2] > 0.5 && p[1] < 0.1) ? APRICOT : ORANGE;
-    return p[1] < -0.12 ? APRICOT : ORANGE;
+    if (g === 'head') return p[1] < 0.06 || (p[2] > 0.5 && p[1] < 0.1) ? SKY : COBALT;
+    return p[1] < -0.12 ? SKY : COBALT;
   }
 
   // candidates: sample each primitive's surface, project onto the blended surface
@@ -166,8 +166,8 @@
   // hanging behind the mouse on its own side
   var target = [0, 0.1, 0];
   var cams = [
-    { pos: [-1.2, 0.05, 1.25], col: '210,76,6', panel: [-1.2, 0.5, -1.3] },
-    { pos: [1.2, 0.05, 1.25], col: '230,117,18', panel: [1.2, 0.5, -1.3] }
+    { pos: [-1.2, 0.05, 1.25], col: '36,91,219', panel: [-1.2, 0.5, -1.3] },
+    { pos: [1.2, 0.05, 1.25], col: '18,142,222', panel: [1.2, 0.5, -1.3] }
   ];
   var PHW = 0.5, PHH = 0.42;  // panel half width / height
   cams.forEach(function (cam) {
