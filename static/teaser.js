@@ -7,7 +7,7 @@
  * The clouds are one continuous run of real SABLE reconstructions of held-out mouse A
  * (static/data/teaser_clip.*, cleaned by tools/build_teaser_clip.py), played back and forth on
  * their own clock and not matched to the trials shown. Both cameras' points are shown fused,
- * from a fixed viewpoint; they are not interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
+ * with soft shading, from one viewpoint with a small slow sway; they are not interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
  * rates of 64 neurons over 12 held-out test trials of the same session, exported by
  * tools/build_teaser_neural.py. Rasters and rates are colored and grouped by brain area.
  */
@@ -31,8 +31,11 @@
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
   var CLIP_URL = 'static/data/teaser_clip.json?v=2';
-  // fixed viewpoint showing both cameras' points fused into one cloud, as in the original plot
-  var cloudOpts = { interactive: false, spin: false, yaw: 0.45, pitch: 0.14, zoom: 1.5 };
+  // both cameras' points fused into one cloud, seen from beside the right camera and slightly
+  // below, where the head, eye, front paw and wheel read best; soft = depth fog + edge shading
+  var YAW = 0.8, PITCH = -0.32;
+  var SWAY = 0.18, SWAY_PERIOD = 14;   // small slow sway around that view, for depth (parallax)
+  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.6, soft: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
@@ -43,7 +46,7 @@
   ];
   panels.forEach(function (p) { p.ctx = p.cv.getContext('2d'); });
   var data = null, nF = 0, D = 0, nBins = 0, fps = 60, trialSec = 1, neurons = [], areas = [];
-  var playing = !reduce, clock = WINDOW, cloudClock = 0;
+  var playing = !reduce, clock = WINDOW, cloudClock = 0, swayClock = 0;
 
   /* ---------- real neural activity (static/data/neural_<session>.json) ---------- */
   var seed = 7;   // seeded jitter, so the raster is identical on every load
@@ -171,7 +174,8 @@
     var x = cloudClock / SEG % (2 * (nF - 1));
     if (x > nF - 1) x = 2 * (nF - 1) - x;
     var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
-    views.forEach(function (v) { v.setBlend(k, (k + 1) % nF, u); });
+    var yaw = YAW + SWAY * Math.sin(2 * Math.PI * swayClock / SWAY_PERIOD);
+    views.forEach(function (v) { v.yaw = yaw; v.setBlend(k, (k + 1) % nF, u); });
   }
 
   /* ---------- playback ---------- */
@@ -189,6 +193,7 @@
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
     clock += dt; if (clock > D + WINDOW) clock -= D;
     cloudClock = (cloudClock + dt) % (2 * (nF - 1) * SEG);
+    swayClock = (swayClock + dt) % SWAY_PERIOD;
     drawAll(clock);
     kick();
   }

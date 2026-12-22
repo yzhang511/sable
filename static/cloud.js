@@ -72,6 +72,9 @@
     // viewMix: when set (0..1), show view-1 points with that probability and view-0 points with
     // the rest, as a stable per-point dither, to cross-fade between the two cameras' surfaces
     this.viewMix = opts.viewMix != null ? opts.viewMix : null;
+    // soft: gentler tone curve, depth fog and eye-dome lighting (edge shading from the depth
+    // buffer), which makes the shape of a point cloud far easier to read
+    this.soft = !!opts.soft;
     this.data = null;
     this.frameIdx = 0;
     this.tween = 1;
@@ -239,7 +242,13 @@
         lut0[v] = lut1[v] = (255 << 24) | (g << 16) | (g << 8) | g;
       }
     }
-    var spacing = GRID_STEP * 1.25 * f, mix = this.viewMix;
+    var spacing = GRID_STEP * 1.25 * f, mix = this.viewMix, soft = this.soft && !byCam;
+    if (soft) {
+      for (v = 0; v < 256; v++) {
+        var gs = Math.round(16 + 224 * Math.pow(v / 255, 0.95));
+        lut0[v] = lut1[v] = (255 << 24) | (gs << 16) | (gs << 8) | gs;
+      }
+    }
     for (var i = 0; i < n; i++) {
       var l = lum[i];
       if (l < MIN_LUM) continue;
@@ -265,8 +274,37 @@
         }
       }
     }
+    if (soft) this._shade(w, h, dpr);
     this.ctx.putImageData(this.img, 0, 0);
     if (this.showCams) this._drawCams(cy, sy, cp, sp, D, f, ox, oy, dpr);
+  };
+
+  /* depth fog + eye-dome lighting over the rendered depth buffer */
+  View.prototype._shade = function (w, h, dpr) {
+    var pix = this.pix, zbuf = this.zbuf, n = w * h, dmin = 1e9, dmax = -1e9, p;
+    for (p = 0; p < n; p++) { var z = zbuf[p]; if (z < 1e8) { if (z < dmin) dmin = z; if (z > dmax) dmax = z; } }
+    if (dmax <= dmin) return;
+    var r = Math.max(1, Math.round(1.5 * dpr)), offs = [-r, r, -r * w, r * w, -r * w - r, -r * w + r, r * w - r, r * w + r];
+    var span = dmax - dmin, STRENGTH = 60, MIN_STEP = 0.004;
+    for (var y = r; y < h - r; y++) {
+      for (var x = r; x < w - r; x++) {
+        p = y * w + x;
+        var d = zbuf[p];
+        if (d >= 1e8) continue;
+        var ld = Math.log(d), acc = 0;
+        for (var k = 0; k < 8; k++) {
+          var dn = zbuf[p + offs[k]];
+          // empty neighbors count as far away, so silhouettes get an outline too
+          // small steps between neighboring splats of one surface are ignored
+          acc += dn >= 1e8 ? 0.012 : Math.max(0, ld - Math.log(dn) - MIN_STEP);
+        }
+        var edl = Math.exp(-STRENGTH * acc / 8);
+        var fog = 1 - 0.35 * (d - dmin) / span;
+        var g = (pix[p] & 255) * edl * fog;
+        g = g < 0 ? 0 : g > 255 ? 255 : g | 0;
+        pix[p] = (255 << 24) | (g << 16) | (g << 8) | g;
+      }
+    }
   };
 
   View.prototype._drawCams = function (cy, sy, cp, sp, D, f, ox, oy, dpr) {
