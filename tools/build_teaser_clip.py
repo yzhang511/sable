@@ -1,22 +1,8 @@
-"""Export one continuous, cleaned-up SABLE reconstruction clip for the teaser's 3D behavior panel.
+"""Build the upper-left teaser view from the same SABLE scenes as Explore.
 
-The site's main cloud data (``tools/build_assets.py``) samples 10 pairs spread across the session,
-so tweening between them morphs between unrelated poses. This script instead takes one run of
-consecutive pairs (``RUN``), in which the mouse lifts and moves its front paw, and cleans it up:
-
-- drops dark background pixels (dark in every frame of the run),
-- drops "flying" pixels at depth edges (a pixel far from its image-grid neighbors in 3D in any
-  frame), which otherwise smear between the animal and the background,
-- drops isolated far-away outliers,
-- smooths each kept pixel's position over time with a small kernel to remove frame-to-frame
-  jitter, keeping the real motion.
-
-It writes ``static/data/teaser_clip.json`` (one session entry in the same format as
-``clouds.json``) and ``static/data/teaser_clip.bin``.
-
-Run with an environment that has numpy and Pillow, e.g.::
-
-    python tools/build_teaser_clip.py
+Keep full sampling in the left camera's image grid. The head is fixed in
+this recording, so use robust temporal estimates there and preserve the
+individual paw poses. The crop is specific to Mouse A and this run.
 """
 
 import argparse
@@ -25,108 +11,85 @@ import logging
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import gaussian_filter
 
-from build_assets import IMG_SIZE, INFER_ROOT, load_scene, viewing_frame
+from build_assets import IMG_SIZE, INFER_ROOT, load_scene
 
 logger = logging.getLogger('build_teaser_clip')
 
 SESSION = '4b00df29-3769-43be-bb40-128b1cba6d35'
 RUN = list(range(2, 12))   # consecutive pairs: the front paw lifts and moves
-PIXEL_STRIDE = 2           # must match the grid spacing cloud.js assumes for splat size
-MIN_LUM = 22
-EDGE_FACTOR = 4.5          # neighbor gap, relative to the median gap, that marks a flying pixel
-RADIUS_PCT = 98.5          # drop points beyond this percentile of distance from the center
-SMOOTH = np.array([0.25, 0.5, 0.25])
 
 
-def flying_mask(points: np.ndarray) -> np.ndarray:
-    """Flag pixels whose 3D gap to a strided grid neighbor is unusually large.
 
-    Args:
-        points: (2 * IMG_SIZE * IMG_SIZE, 3) per-pixel points of both views
-
-    Returns:
-        boolean mask over the same pixels, True where the pixel sits on a depth edge
-    """
-    n_pix, size, s = IMG_SIZE * IMG_SIZE, IMG_SIZE, PIXEL_STRIDE
-    out = np.zeros(2 * n_pix, dtype=bool)
-    for view in range(2):
-        grid = points[view * n_pix:(view + 1) * n_pix].reshape(size, size, 3)
-        gap = np.zeros((size, size))
-        for dy, dx in ((0, s), (s, 0), (s, s), (s, -s)):
-            # region of pixels p whose neighbor p + (dy, dx) is inside the image
-            ya, xa = slice(0, size - dy), slice(max(0, -dx), size - max(0, dx))
-            yb, xb = slice(dy, size), slice(max(0, dx), size - max(0, -dx))
-            d = np.linalg.norm(grid[ya, xa] - grid[yb, xb], axis=2)
-            gap[ya, xa] = np.maximum(gap[ya, xa], d)
-            gap[yb, xb] = np.maximum(gap[yb, xb], d)
-        out[view * n_pix:(view + 1) * n_pix] = (gap > EDGE_FACTOR * np.median(gap)).ravel()
-    return out
-
-
-def build(out_dir: Path, views: tuple[int, ...] = (0, 1)) -> dict:
-    """Export the cleaned clip.
-
-    Args:
-        out_dir: site ``static`` directory
-        views: which camera views' pixels to keep (0 left, 1 right)
-
-    Returns:
-        the session entry written to ``teaser_clip.json``
-    """
+def build(out_dir: Path) -> dict:
+    """Export a stabilized left-camera point cloud for each consecutive pair."""
     glbs = sorted((INFER_ROOT / 'glb' / SESSION).glob('*.glb'))
-    if len(glbs) <= max(RUN):
-        raise FileNotFoundError(f'expected > {max(RUN)} scenes for {SESSION}')
     scenes = [load_scene(glbs[idx]) for idx in RUN]
+    y, x = np.indices((IMG_SIZE, IMG_SIZE))
+    # Keep the head plate for context, excluding the support and water tube.
+    mask = ((x > 37) & (x < 243) & (y > 20) & (y < 235)
+            & ((y < 123) | (x > 73) | (y > 174) & (x > 59)))
+    idx_keep = np.flatnonzero(mask)
+    view_id = np.zeros(len(idx_keep), dtype=np.uint8)
+    # Left camera looks along +X. Recenter each scene on the fixed cheek.
+    rot = np.array([[0, 0, 1], [0, 1, 0], [-1, 0, 0]])
+    anchor = np.flatnonzero((x > 92) & (x < 164) & (y > 65) & (y < 114))
+    centers = [np.median(s['points'][anchor], axis=0) for s in scenes]
 
-    n_pix = IMG_SIZE * IMG_SIZE
-    yy, xx = np.meshgrid(
-        np.arange(0, IMG_SIZE, PIXEL_STRIDE),
-        np.arange(0, IMG_SIZE, PIXEL_STRIDE),
-        indexing='ij',
-    )
-    grid_idx = (yy * IMG_SIZE + xx).ravel()
-    idx_all = np.concatenate([grid_idx, grid_idx + n_pix])
+    def to_view(points, center):
+        return (points - center) @ rot.T * 3.0 - [0.12, -0.23, -0.18]
 
-    lum_max = np.max([s['lum'][idx_all] for s in scenes], axis=0)
-    edge = np.any([flying_mask(s['points'])[idx_all] for s in scenes], axis=0)
-    keep = (lum_max >= MIN_LUM) & ~edge & np.isin(idx_all // n_pix, views)
-    logger.info(f'dark {np.sum(lum_max < MIN_LUM)}, edge {np.sum(edge)}, kept {np.sum(keep)}')
+    def regularize(scene, center):
+        # Average foreground depths along neighboring camera rays. Background
+        # estimates at the silhouette otherwise stretch into long streaks.
+        apex = scene['cams'][0, 0]
+        points = scene['points'][:IMG_SIZE ** 2].reshape(IMG_SIZE, IMG_SIZE, 3)
+        depth = points[:, :, 0] - apex[0]
+        bright = scene['lum'][:IMG_SIZE ** 2].reshape(x.shape) > 19
+        valid = bright & mask & (depth < 1.19) & (depth > 0.79)
 
-    ref = scenes[0]
-    fg = ref['points'][idx_all[keep]][ref['lum'][idx_all[keep]] >= 40]
-    rot, center, scale = viewing_frame(fg, ref['cams'])
+        def average(radius):
+            weight = gaussian_filter(valid.astype(float), radius)
+            return gaussian_filter(depth * valid, radius) / np.maximum(weight, 1e-6), weight
 
-    def to_view(x: np.ndarray) -> np.ndarray:
-        return (x - center) @ rot.T * scale
+        local, support = average(4)
+        wide, _ = average(14)
+        blend = np.clip(support * 4, 0, 1)
+        filtered = np.clip(local * blend + wide * (1 - blend), 0.84, 1.19)
+        rays = (points - apex) / depth[:, :, None]
+        # Fit the pinhole grid to reliable rays to suppress lateral outliers.
+        grid = np.stack([x, y, np.ones_like(x)], axis=-1)
+        camera = np.linalg.lstsq(grid[valid], rays[valid], rcond=None)[0]
+        rays = grid @ camera
+        corrected = apex + rays * filtered[:, :, None]
+        return to_view(corrected.reshape(-1, 3)[idx_keep], center)
 
-    traj = np.stack([to_view(s['points'][idx_all]) for s in scenes])   # (T, N, 3)
-    lum = np.stack([s['lum'][idx_all] for s in scenes])
-
-    # isolated outliers: far from the center in any frame
-    dist = np.linalg.norm(traj, axis=2).max(0)
-    keep &= dist <= np.percentile(dist[keep], RADIUS_PCT)
-
-    # temporal smoothing with edge replication
-    padded = np.concatenate([traj[:1], traj, traj[-1:]])
-    traj = sum(w * padded[k:k + len(scenes)] for k, w in enumerate(SMOOTH))
-
-    idx_keep = np.flatnonzero(keep)
-    traj, lum = traj[:, idx_keep], lum[:, idx_keep]
-    view_id = (idx_all[idx_keep] >= n_pix).astype(np.uint8)
+    traj = np.stack([regularize(s, c) for s, c in zip(scenes, centers)])
+    lum = np.stack([s['lum'][idx_keep] for s in scenes])
+    motion = np.clip((y.ravel()[idx_keep] - 100) / 48, 0, 1)
+    motion = motion * motion * (3 - 2 * motion)
+    padded = np.pad(traj, ((1, 1), (0, 0), (0, 0)), mode='edge')
+    smooth = (padded[:-2] + 2 * traj + padded[2:]) / 4
+    fixed = np.median(traj, axis=0)
+    traj = fixed + motion[:, None] * (smooth - fixed)
+    lum = lum * motion + np.median(lum, axis=0) * (1 - motion)
+    lum = np.where(lum < 14, 0, 240 * (lum / 255) ** 0.72)
+    keep = (lum.max(axis=0) > 0) & (np.linalg.norm(traj, axis=2).min(axis=0) < 1.35)
+    traj, lum, view_id = traj[:, keep], lum[:, keep], view_id[keep]
     bound = float(np.ceil(np.percentile(np.abs(traj), 99.9) * 10) / 10)
     quant = 32767.0 / bound
 
     blob = bytearray(view_id.tobytes())
     blob += b'\0' * (-len(blob) % 4)
     frames = []
-    for pair, scene, pts, lm in zip(RUN, scenes, traj, lum):
+    for pair, scene, center, pts, lm in zip(RUN, scenes, centers, traj, lum):
         xyz = np.clip(np.round(pts * quant), -32767, 32767).astype('<i2')
         frames.append({
             'pair': pair,
             'xyz_offset': len(blob),
             'lum_offset': len(blob) + xyz.nbytes,
-            'cams': np.round(to_view(scene['cams']), 4).tolist(),
+            'cams': np.round(to_view(scene['cams'], center), 4).tolist(),
         })
         blob += xyz.tobytes() + np.clip(lm, 0, 255).astype(np.uint8).tobytes()
         blob += b'\0' * (-len(blob) % 4)
@@ -134,16 +97,16 @@ def build(out_dir: Path, views: tuple[int, ...] = (0, 1)) -> dict:
     data_dir = out_dir / 'data'
     (data_dir / 'teaser_clip.bin').write_bytes(bytes(blob))
     entry = {
-        'session': 'teaser-clip',
+        'session': 'teaser-clip', 'version': 3,
         'source_session': SESSION,
         'label': 'Mouse A',
         'file': 'static/data/teaser_clip.bin',
-        'n_points': int(len(idx_keep)),
+        'n_points': len(view_id),
         'scale': bound / 32767.0,
         'frames': frames,
     }
     (data_dir / 'teaser_clip.json').write_text(json.dumps(entry, separators=(',', ':')))
-    logger.info(f'wrote {len(idx_keep)} points x {len(RUN)} frames, {len(blob) / 1e6:.2f} MB')
+    logger.info(f'wrote {len(view_id)} points x {len(RUN)} frames, {len(blob) / 1e6:.2f} MB')
     return entry
 
 
@@ -154,12 +117,9 @@ def main() -> None:
         '--out', type=Path, default=Path(__file__).resolve().parent.parent / 'static',
         help='site static directory',
     )
-    parser.add_argument(
-        '--views', type=int, nargs='+', default=[0, 1], help='camera views to keep (0 left, 1 right)',
-    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(name)s: %(message)s')
-    build(args.out, tuple(args.views))
+    build(args.out)
 
 
 if __name__ == '__main__':

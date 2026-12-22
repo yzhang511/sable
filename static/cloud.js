@@ -30,7 +30,7 @@
 
   function loadSession(meta) {
     if (!sessionCache[meta.session]) {
-      sessionCache[meta.session] = fetch(meta.file + '?v=1').then(function (r) {
+      sessionCache[meta.session] = fetch(meta.file + '?v=' + (meta.version || 1)).then(function (r) {
         if (!r.ok) throw new Error(meta.file + ' ' + r.status);
         return r.arrayBuffer();
       }).then(function (buf) {
