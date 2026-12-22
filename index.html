@@ -11,10 +11,10 @@
   <meta property="og:description" content="3D animal behavior from two camera views, linked to neural activity.">
   <meta property="og:image" content="static/images/og.jpg">
   <meta property="og:type" content="website">
-  <link rel="icon" href="static/images/favicon.svg?v=2" type="image/svg+xml">
+  <link rel="icon" href="static/images/favicon.svg?v=4" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=3">
+  <link rel="stylesheet" href="static/style.css?v=5">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -22,26 +22,46 @@
 <header class="hero">
   <div class="wrap">
     <div class="hero-brand">
-      <svg class="hero-mark" viewBox="0 0 144 64" role="img" aria-label="SABLE logo: a point-cloud sable seen by two cameras">
+      <svg class="hero-mark" viewBox="0 0 120 80" role="img" aria-label="SABLE logo: a point-cloud sable face seen by two front cameras">
         <defs>
-          <pattern id="sable-dots" width="2.6" height="2.6" patternUnits="userSpaceOnUse"><circle cx="1.3" cy="1.3" r="0.82" fill="#B9A6FF"/></pattern>
-          <linearGradient id="sable-scan" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#F6A862" stop-opacity="0"/><stop offset="0.5" stop-color="#F6A862" stop-opacity="0.95"/><stop offset="1" stop-color="#F6A862" stop-opacity="0"/></linearGradient>
-          <clipPath id="sable-clip"><path d="M36 40 C40 32 56 29 70 30 C78 30 82 27 85.5 25 L86.5 20.5 L90 23.5 C94 25 98 28 101 31 L102 32.6 C97.5 34.5 92 35.2 88 37 C84.5 39.5 82.5 43 82.5 46 L84.5 51.5 L80.5 51.5 L77.5 45.6 C68 46.5 58 46.5 50.5 45.4 L47.5 51.5 L43.5 51.5 L42.4 45 C39.2 44.2 37 42.6 36 40 Z"/><path class="mk-tail-clip" d="M38.5 39.5 C29 42.5 19.5 38.5 16.5 30 C14.6 24.2 18.6 19.6 23.4 21.6 C22.5 28 28.5 33.6 39 35.8 Z"/></clipPath>
+          <pattern id="fur-dots" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><circle cx="1.25" cy="1.25" r="0.85" fill="#B9A6FF"/></pattern>
+          <pattern id="cream-dots" width="2.5" height="2.5" patternUnits="userSpaceOnUse"><circle cx="1.25" cy="1.25" r="0.9" fill="#F8D9B4"/></pattern>
+          <linearGradient id="mk-scan-g" x1="0" x2="1"><stop offset="0" stop-color="#F6A862" stop-opacity="0"/><stop offset=".5" stop-color="#F6A862" stop-opacity=".9"/><stop offset="1" stop-color="#F6A862" stop-opacity="0"/></linearGradient>
+          <clipPath id="mk-head-clip"><path d="M60 15 C77 15 90 23 90 34 C90 46 75 59 60 62 C45 59 30 46 30 34 C30 23 43 15 60 15 Z"/></clipPath>
         </defs>
-        <g class="mk-ray mk-ray-l"><path d="M14 50 L62 30 L72 50 Z" fill="#B9A6FF" fill-opacity="0.10"/><path d="M14 50 L62 30 M14 50 L72 50" stroke="#B9A6FF" stroke-width="0.7" stroke-dasharray="2 2" fill="none"/></g>
-        <g class="mk-ray mk-ray-r"><path d="M130 50 L102 22 L94 50 Z" fill="#F6A862" fill-opacity="0.10"/><path d="M130 50 L102 22 M130 50 L94 50" stroke="#F6A862" stroke-width="0.7" stroke-dasharray="2 2" fill="none"/></g>
-        <g transform="translate(14 0)">
-          <g class="mk-animal">
-            <g class="mk-tail"><path d="M38.5 39.5 C29 42.5 19.5 38.5 16.5 30 C14.6 24.2 18.6 19.6 23.4 21.6 C22.5 28 28.5 33.6 39 35.8 Z" fill="url(#sable-dots)"/></g>
-            <path d="M36 40 C40 32 56 29 70 30 C78 30 82 27 85.5 25 L86.5 20.5 L90 23.5 C94 25 98 28 101 31 L102 32.6 C97.5 34.5 92 35.2 88 37 C84.5 39.5 82.5 43 82.5 46 L84.5 51.5 L80.5 51.5 L77.5 45.6 C68 46.5 58 46.5 50.5 45.4 L47.5 51.5 L43.5 51.5 L42.4 45 C39.2 44.2 37 42.6 36 40 Z" fill="url(#sable-dots)"/>
-            <path d="M36 40 C40 32 56 29 70 30 C78 30 82 27 85.5 25 L86.5 20.5 L90 23.5 C94 25 98 28 101 31 L102 32.6 C97.5 34.5 92 35.2 88 37 C84.5 39.5 82.5 43 82.5 46 L84.5 51.5 L80.5 51.5 L77.5 45.6 C68 46.5 58 46.5 50.5 45.4 L47.5 51.5 L43.5 51.5 L42.4 45 C39.2 44.2 37 42.6 36 40 Z" fill="none" stroke="#B9A6FF" stroke-opacity="0.35" stroke-width="0.5"/>
-            <g clip-path="url(#sable-clip)"><rect class="mk-scan" x="0" y="14" width="16" height="42" fill="url(#sable-scan)" opacity="0.55"/></g>
-            <circle cx="93.2" cy="28.6" r="1.25" fill="#0b0b10"/><circle cx="93.2" cy="28.6" r="0.5" fill="#ececf1"/>
-            <circle cx="101.8" cy="32.2" r="1.1" fill="#D27C30"/>
+        <g class="mk-ray mk-ray-l"><path d="M21 44 L40 20 L56 60 Z" fill="#B9A6FF" fill-opacity=".12"/><path d="M21 44 L40 20 M21 44 L56 60" stroke="#B9A6FF" stroke-width=".7" stroke-dasharray="2 2" fill="none"/></g>
+        <g class="mk-ray mk-ray-r"><path d="M99 44 L80 20 L64 60 Z" fill="#F6A862" fill-opacity=".12"/><path d="M99 44 L80 20 M99 44 L64 60" stroke="#F6A862" stroke-width=".7" stroke-dasharray="2 2" fill="none"/></g>
+        <g class="mk-animal">
+          <path d="M43 60 C46 56 53 55 60 55 C67 55 74 56 77 60 L81 78 L39 78 Z" fill="url(#fur-dots)" opacity=".85"/>
+          <path d="M50 60 C54 58 57 57.5 60 57.5 C63 57.5 66 58 70 60 C68 69 64 75 60 76 C56 75 52 69 50 60 Z" fill="#F8D9B4" fill-opacity=".25"/><path d="M50 60 C54 58 57 57.5 60 57.5 C63 57.5 66 58 70 60 C68 69 64 75 60 76 C56 75 52 69 50 60 Z" fill="url(#cream-dots)"/>
+          <g class="mk-head">
+            <g class="mk-ear mk-ear-l"><path d="M32 26 C29 18 31 11 36 9.5 C41 8.5 45 12 46 17 Z" fill="#B9A6FF" fill-opacity=".25"/><path d="M32 26 C29 18 31 11 36 9.5 C41 8.5 45 12 46 17 Z" fill="url(#fur-dots)"/><path d="M34.5 22 C33 17 34.5 13.5 37 12.8 C39.5 12.4 41.5 14.5 42.3 17.5 Z" fill="#F8D9B4" fill-opacity=".85"/></g>
+            <g class="mk-ear mk-ear-r"><path d="M88 26 C91 18 89 11 84 9.5 C79 8.5 75 12 74 17 Z" fill="#B9A6FF" fill-opacity=".25"/><path d="M88 26 C91 18 89 11 84 9.5 C79 8.5 75 12 74 17 Z" fill="url(#fur-dots)"/><path d="M85.5 22 C87 17 85.5 13.5 83 12.8 C80.5 12.4 78.5 14.5 77.7 17.5 Z" fill="#F8D9B4" fill-opacity=".85"/></g>
+            <path d="M60 15 C77 15 90 23 90 34 C90 46 75 59 60 62 C45 59 30 46 30 34 C30 23 43 15 60 15 Z" fill="#B9A6FF" fill-opacity=".2"/>
+            <path d="M60 15 C77 15 90 23 90 34 C90 46 75 59 60 62 C45 59 30 46 30 34 C30 23 43 15 60 15 Z" fill="url(#fur-dots)"/>
+            <path d="M60 15 C77 15 90 23 90 34 C90 46 75 59 60 62 C45 59 30 46 30 34 C30 23 43 15 60 15 Z" fill="none" stroke="#B9A6FF" stroke-opacity=".45" stroke-width=".6"/>
+            <g clip-path="url(#mk-head-clip)"><rect class="mk-scan" x="0" y="10" width="14" height="56" fill="url(#mk-scan-g)" opacity=".45"/></g>
+            <!-- darker mustelid eye mask -->
+            <ellipse cx="47" cy="35.5" rx="8" ry="5.6" transform="rotate(-14 47 35.5)" fill="#5a46a8" opacity=".75"/>
+            <ellipse cx="73" cy="35.5" rx="8" ry="5.6" transform="rotate(14 73 35.5)" fill="#5a46a8" opacity=".75"/>
+            <path d="M60 39 C67 39 71.5 44 70.5 49.5 C69.5 55 64.5 59.5 60 60 C55.5 59.5 50.5 55 49.5 49.5 C48.5 44 53 39 60 39 Z" fill="#F8D9B4" fill-opacity=".3"/>
+            <path d="M60 39 C67 39 71.5 44 70.5 49.5 C69.5 55 64.5 59.5 60 60 C55.5 59.5 50.5 55 49.5 49.5 C48.5 44 53 39 60 39 Z" fill="url(#cream-dots)"/>
+            <ellipse cx="42" cy="45" rx="4" ry="2.3" fill="#ff8fb0" opacity=".45"/>
+            <ellipse cx="78" cy="45" rx="4" ry="2.3" fill="#ff8fb0" opacity=".45"/>
+            <g class="mk-eyes">
+              <g class="mk-eye"><circle cx="48" cy="36" r="4.2" fill="#141018"/><circle cx="49.5" cy="34.4" r="1.5" fill="#fff"/><circle cx="46.9" cy="37.6" r=".65" fill="#fff" opacity=".8"/></g>
+              <g class="mk-eye"><circle cx="72" cy="36" r="4.2" fill="#141018"/><circle cx="73.5" cy="34.4" r="1.5" fill="#fff"/><circle cx="70.9" cy="37.6" r=".65" fill="#fff" opacity=".8"/></g>
+            </g>
+            <path d="M56 49 C56 47.2 64 47.2 64 49 C64 51 61.5 53 60 53 C58.5 53 56 51 56 49 Z" fill="#2a1a22"/>
+            <ellipse cx="58.6" cy="48.7" rx="1.2" ry=".6" fill="#fff" opacity=".7"/>
+            <path d="M60 53 L60 54.8 M60 54.8 C58.8 56.6 56.8 56.6 55.9 55.4 M60 54.8 C61.2 56.6 63.2 56.6 64.1 55.4" stroke="#2a1a22" stroke-width=".85" fill="none" stroke-linecap="round"/>
+            <g stroke="#ececf1" stroke-opacity=".55" stroke-width=".45" stroke-linecap="round" fill="none">
+              <path d="M52 52 L39 50 M52 54 L40 57"/><path d="M68 52 L81 50 M68 54 L80 57"/>
+            </g>
           </g>
         </g>
-        <g class="mk-cam" transform="translate(4 46)"><rect x="0" y="0" width="9" height="7" rx="1.6" fill="#B9A6FF"/><path d="M9 2.2 L13 0.6 L13 6.4 L9 4.8 Z" fill="#B9A6FF"/><circle class="mk-led mk-led-l" cx="2.4" cy="2" r="0.9" fill="#0b0b10"/></g>
-        <g class="mk-cam" transform="translate(140 46) scale(-1 1)"><rect x="0" y="0" width="9" height="7" rx="1.6" fill="#F6A862"/><path d="M9 2.2 L13 0.6 L13 6.4 L9 4.8 Z" fill="#F6A862"/><circle class="mk-led mk-led-r" cx="2.4" cy="2" r="0.9" fill="#0b0b10"/></g>
+        <g class="mk-cam" transform="translate(13 46) rotate(-14)"><rect x="-7" y="-4.5" width="11" height="9" rx="2.2" fill="#B9A6FF"/><path d="M4 -2.2 L9 -4.6 L9 4.6 L4 2.2 Z" fill="#B9A6FF"/><circle cx="-3.6" cy="-1.8" r="1.1" class="mk-led mk-led-l" fill="#0b0b10"/></g>
+        <g class="mk-cam" transform="translate(107 46) rotate(-166)"><rect x="-7" y="-4.5" width="11" height="9" rx="2.2" fill="#F6A862"/><path d="M4 -2.2 L9 -4.6 L9 4.6 L4 2.2 Z" fill="#F6A862"/><circle cx="-3.6" cy="-1.8" r="1.1" class="mk-led mk-led-r" fill="#0b0b10"/></g>
       </svg>
       <h1>SABLE</h1>
     </div>

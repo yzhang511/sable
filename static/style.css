@@ -27,23 +27,29 @@ main.wrap { max-width: 1240px; }
 /* ---------- hero ---------- */
 header.hero { padding: 40px 0 24px; text-align: center; }
 .hero-brand { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 0 0 12px; }
-.hero-mark { width: clamp(120px, 15vw, 176px); height: auto; overflow: visible; }
-/* animated logo: the two camera frustums take turns, a scan sweeps the dotted sable, the body breathes, the tail sways */
-.hero-mark .mk-ray { opacity: 0.35; animation: mk-ray 3.2s ease-in-out infinite; }
+.hero-mark { width: clamp(96px, 11vw, 132px); height: auto; overflow: visible; }
+/* animated logo: the two front cameras take turns looking, a scan sweeps the dotted face,
+   the eyes blink, the ears twitch and the head bobs gently */
+.hero-mark .mk-ray { opacity: .3; animation: mk-ray 3.2s ease-in-out infinite; }
 .hero-mark .mk-ray-r { animation-delay: -1.6s; }
 .hero-mark .mk-ray path[stroke] { animation: mk-dash 1.2s linear infinite; }
 .hero-mark .mk-scan { animation: mk-scan 3.2s cubic-bezier(.45,0,.55,1) infinite; }
-.hero-mark .mk-animal { transform-box: fill-box; transform-origin: 50% 100%; animation: mk-breathe 2.6s ease-in-out infinite; }
-.hero-mark .mk-tail { transform-box: fill-box; transform-origin: 100% 80%; animation: mk-tail 2.6s ease-in-out infinite; }
+.hero-mark .mk-head { transform-box: fill-box; transform-origin: 50% 90%; animation: mk-bob 3.2s ease-in-out infinite; }
+.hero-mark .mk-eye { transform-box: fill-box; transform-origin: 50% 50%; animation: mk-blink 4.6s infinite; }
+.hero-mark .mk-ear { transform-box: fill-box; transform-origin: 50% 100%; }
+.hero-mark .mk-ear-l { animation: mk-ear-l 4.6s ease-in-out infinite; }
+.hero-mark .mk-ear-r { animation: mk-ear-r 4.6s ease-in-out infinite; }
 .hero-mark .mk-led { animation: mk-led 3.2s steps(1) infinite; }
 .hero-mark .mk-led-r { animation-delay: -1.6s; }
-@keyframes mk-ray { 0%, 100% { opacity: 0.25; } 25% { opacity: 1; } 50% { opacity: 0.25; } }
+@keyframes mk-ray { 0%, 100% { opacity: .25; } 25% { opacity: 1; } 50% { opacity: .25; } }
 @keyframes mk-dash { to { stroke-dashoffset: -4; } }
-@keyframes mk-scan { 0% { transform: translateX(10px); } 50% { transform: translateX(98px); } 100% { transform: translateX(10px); } }
-@keyframes mk-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
-@keyframes mk-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-7deg); } }
+@keyframes mk-scan { 0% { transform: translateX(22px); } 50% { transform: translateX(84px); } 100% { transform: translateX(22px); } }
+@keyframes mk-bob { 0%, 100% { transform: rotate(0deg) translateY(0); } 25% { transform: rotate(-3deg) translateY(-.4px); } 75% { transform: rotate(3deg) translateY(-.4px); } }
+@keyframes mk-blink { 0%, 44%, 50%, 100% { transform: scaleY(1); } 47% { transform: scaleY(.1); } }
+@keyframes mk-ear-l { 0%, 60%, 70%, 100% { transform: rotate(0); } 65% { transform: rotate(-10deg); } }
+@keyframes mk-ear-r { 0%, 75%, 85%, 100% { transform: rotate(0); } 80% { transform: rotate(10deg); } }
 @keyframes mk-led { 0% { fill: #ff5d5d; } 50% { fill: #0b0b10; } }
-@media (prefers-reduced-motion: reduce) { .hero-mark * { animation: none !important; } .hero-mark .mk-ray { opacity: 0.6; } .hero-mark .mk-scan { display: none; } }
+@media (prefers-reduced-motion: reduce) { .hero-mark * { animation: none !important; } .hero-mark .mk-ray { opacity: .6; } .hero-mark .mk-scan { display: none; } }
 .hero h1 { font-size: clamp(2.1rem, 4.8vw, 3.3rem); line-height: 1.05; margin: 0; letter-spacing: 0.02em; color: #B9A6FF; }
 .hero .subtitle { font-size: clamp(1.1rem, 0.9rem + 0.9vw, 1.55rem); font-weight: 600; margin: 0 auto 18px; max-width: 34em; text-wrap: balance; }
 .hero .venue { display: inline-block; font-weight: 600; color: var(--accent); background: var(--accent-soft); padding: 4px 12px; border-radius: 999px; font-size: 0.95rem; margin-bottom: 24px; }
