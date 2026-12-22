@@ -6,7 +6,13 @@ from pathlib import Path
 import numpy as np
 from numba import njit
 from PIL import Image, ImageDraw
-from scipy.ndimage import gaussian_filter, maximum_filter, median_filter, minimum_filter
+from scipy.ndimage import (
+    gaussian_filter,
+    gaussian_filter1d,
+    maximum_filter,
+    median_filter,
+    minimum_filter,
+)
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
@@ -21,6 +27,7 @@ EST = ROOT / 'img_tokens_compressed_estimated' / SESSION
 MODEL = EST / 'finetuned_decoder_1e-4'
 TRIAL = 47   # clearest paw movement of 12 rendered, shortlisted from 240 held-out trials
 BINS = range(0, 60, 6)
+MIDLINE = 0.02   # lateral position of the snout in viewer coordinates
 
 
 @njit
@@ -172,6 +179,108 @@ def clean(xyz, poses, labels):
     return points, valid
 
 
+def seam_edges(coords, lum, view):
+    """Trace where each camera's half of the mouse ends at the midline.
+
+    Args:
+        coords: Viewer coordinates of the mouse samples (frames, points, 3).
+        lum: Luminance, 0 where hidden (frames, points).
+        view: Camera index of each sample.
+
+    Returns:
+        Slice heights (slices,) and edge x, z per camera (2, slices, 2), fixed over time.
+    """
+    points = np.median(coords, axis=0)
+    shown = (lum > 0).mean(0) >= 0.7
+    heights = np.arange(-0.40, 0.42, 0.03)
+    edges = np.full((2, len(heights), 2), np.nan)
+    for side, sign in ((0, 1), (1, -1)):
+        for i, y in enumerate(heights):
+            near = (shown & (view == side) & (np.abs(points[:, 1]-y) < 0.03)
+                    & (np.abs(points[:, 0]-MIDLINE) < 0.16))
+            if near.sum() < 8:
+                continue
+            x, z = points[near][:, 0], points[near][:, 2]
+            front = z >= np.percentile(z, 40)
+            x, z = x[front], z[front]
+            edge = np.percentile(sign*x, 5)
+            edges[side, i] = sign*edge, np.median(z[sign*x < edge+0.04])
+        for axis in range(2):
+            known = np.isfinite(edges[side, :, axis])
+            values = np.interp(heights, heights[known], edges[side, known, axis])
+            edges[side, :, axis] = gaussian_filter1d(values, 1.5, mode='nearest')
+    return heights, edges
+
+
+def join_halves(coords, lum, view, region):
+    """Close the crease between the two camera halves, as in the video-derived clip.
+
+    Each camera keeps its own side of the animal. The two edges are then eased together
+    in depth, tapering to zero away from the midline and above the paws, and the strip
+    left between them is interpolated.
+
+    Args:
+        coords: Viewer coordinates (frames, points, 3), edited in place.
+        lum: Luminance (frames, points), edited in place.
+        view: Camera index of each point.
+        region: Scene region of each point, 1 for the mouse.
+
+    Returns:
+        Interpolated points (frames, fill, 3), their luminance and camera index.
+    """
+    side = np.where(view == 0, 1, -1)
+    lum[(region != 2) & (side*(coords[..., 0]-MIDLINE) < -0.01)] = 0
+    mouse = region == 1
+    heights, edges = seam_edges(coords[:, mouse], lum[:, mouse], view[mouse])
+    middle = edges[..., 1].mean(0)
+    for camera in range(2):
+        pick = mouse & (view == camera)
+        x, y = coords[:, pick, 0], coords[:, pick, 1]
+        near = np.clip(1-np.abs(x-MIDLINE)/0.24, 0, 1)
+        near = near**2*(3-2*near)*np.clip((y+0.36)/0.12, 0, 1)
+        coords[:, pick, 2] += near*np.interp(y, heights, middle-edges[camera, :, 1])
+
+    # walk down the face at even arc length, so steep areas such as the chin get as many
+    # samples as flat ones, and fit depth to the local slope of the decoded points
+    points = np.median(coords, axis=0)
+    real = mouse & ((lum > 0).mean(0) >= 0.7)
+    band = points[real & (np.abs(points[:, 0]-MIDLINE) < 0.24) & (points[:, 1] > -0.42)]
+    band = band[band[:, 2] > np.interp(band[:, 1], heights, middle)-0.16]
+    rng = np.random.default_rng(47)
+    dense = np.linspace(-0.30, 0.42, 400)
+    arc = np.r_[0, np.cumsum(np.hypot(np.diff(dense), np.diff(np.interp(dense, heights, middle))))]
+    rows = np.interp(np.arange(0, arc[-1], 0.0135), arc, dense)
+    solid = cKDTree(points[real])
+    fill = []
+    for y in rows:
+        for x in np.arange(MIDLINE-0.15, MIDLINE+0.15, 0.0135):
+            spot = np.array([x, y])+rng.uniform(-0.005, 0.005, 2)
+            offset = band[:, :2]-spot
+            weight = np.exp(-0.5*(offset**2).sum(1)/0.035**2)
+            near = weight > 0.02
+            if near.sum() < 12:
+                continue
+            design = np.column_stack((offset[near], np.ones(near.sum())))
+            root = np.sqrt(weight[near])
+            plane = np.linalg.lstsq(design*root[:, None], band[near, 2]*root, rcond=None)[0]
+            # keep the fit inside the depth range of the points that support it
+            z = np.clip(plane[2], *np.percentile(band[near, 2], [15, 95]))
+            sample = np.array([*spot, z])
+            if solid.query(sample)[0] > 0.0125:
+                fill.append(sample)
+    fill = np.array(fill)
+    # tone comes from the nearest decoded points in the same frame
+    tones = np.zeros((len(coords), len(fill)))
+    for t, light in enumerate(lum):
+        real = np.flatnonzero(mouse & (light > 0))
+        distance, nearest = cKDTree(coords[t, real]).query(fill, 12)
+        weight = np.exp(-(distance/0.05)**2)+1e-6
+        tones[t] = (weight*light[real][nearest]).sum(1)/weight.sum(1)
+    print('filled', len(fill), 'of', int(mouse.sum()), 'mouse points')
+    camera = (fill[:, 0] < MIDLINE).astype(int)
+    return np.repeat(fill[None], len(coords), axis=0), np.maximum(tones, 16), camera
+
+
 def pack():
     """Clean and sample both decoded views, then quantize them for cloud.js."""
     out = Path(__file__).resolve().parents[1] / 'static'
@@ -230,6 +339,15 @@ def pack():
     up = np.array([0, 1, 0])
     coords = (xyz-center) @ np.stack([np.cross(up, z), up, z]).T
     coords /= np.percentile(np.linalg.norm(coords[0], axis=-1), 95)
+    view = (idx >= 320*320).astype('u1')
+    fill, fill_lum, fill_view = join_halves(coords, lum, view, region)
+    coords = np.concatenate([coords, fill], axis=1)
+    lum = np.concatenate([lum, fill_lum.astype('u1')], axis=1)
+    view = np.concatenate([view, fill_view.astype('u1')])
+    region = np.concatenate([region, np.ones(len(fill_view), int)])
+    order = np.argsort(region, kind='stable')
+    coords, lum, view, region = coords[:, order], lum[:, order], view[order], region[order]
+
     # drop leftover strays: small groups detached from the scene in the same frame
     for points, light in zip(coords, lum):
         shown = np.flatnonzero(light)
@@ -239,7 +357,7 @@ def pack():
         light[shown[np.bincount(group)[group] < 150]] = 0
     coords[lum == 0] = 0
     scale = float(np.abs(coords).max()/32767)
-    blob = bytearray((idx >= 320*320).astype('u1').tobytes())
+    blob = bytearray(view.tobytes())
     blob.extend(bytes(-len(blob) % 4))
     rows = []
     for t, points, light in zip(BINS, coords, lum):
@@ -248,12 +366,12 @@ def pack():
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session='teaser-spikes', source_session=SESSION, test_trial=TRIAL,
-                file='static/data/teaser_spikes.bin', version=4, n_points=len(idx),
+                file='static/data/teaser_spikes.bin', version=5, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / 'data/teaser_spikes.bin').write_bytes(blob)
     (out / 'data/teaser_spikes.json').write_text(json.dumps(meta, separators=(',', ':'))+'\n')
-    print(len(idx), meta['rig_start'], meta['wheel_start'], coords.reshape(-1, 3).min(0),
+    print(len(view), meta['rig_start'], meta['wheel_start'], coords.reshape(-1, 3).min(0),
           coords.reshape(-1, 3).max(0))
 
 

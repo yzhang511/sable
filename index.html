@@ -93,7 +93,7 @@
       </div>
       <div class="loop-legend" aria-label="Brain areas"></div>
       <figcaption class="note">Each 3D cloud moves in sync with its camera views. The decoded clip is from Mouse B; the video clip and the neural traces are from Mouse A. The traces play independently.
-        <details><summary>About the 3D clips</summary>The top row shows a held-out trial decoded from spikes using saved camera poses. The dots sample the predicted Gaussian centers, colored by the decoded views. This trial was chosen for its clear paw movement. For display, depth is smoothed, camera drift is removed, the two views are shifted to meet at the nose, brightness is adjusted, and background and stray points are hidden; no points are filled in. The bottom row shows video-derived 3D with stabilization and interpolated gaps on the crown, left cheek, chest and rig joints. The fitted wheel uses recorded IBL imagery.</details>
+        <details><summary>About the 3D clips</summary>The top row shows a held-out trial decoded from spikes using saved camera poses. The dots sample the predicted Gaussian centers, colored by the decoded views. This trial was chosen for its clear paw movement. For display, depth is smoothed, camera drift is removed, the two views are joined at the midline with a narrow interpolated strip on the crown, snout and chest, brightness is adjusted, and background and stray points are hidden. The bottom row shows video-derived 3D with stabilization and interpolated gaps on the crown, left cheek, chest and rig joints. The fitted wheel uses recorded IBL imagery.</details>
       </figcaption>
     </figure>
   </section>
@@ -296,7 +296,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=11"></script>
 <script src="static/cloud.js?v=19"></script>
-<script src="static/teaser.js?v=36"></script>
+<script src="static/teaser.js?v=37"></script>
 <script src="static/site.js?v=3"></script>
 </body>
 </html>
