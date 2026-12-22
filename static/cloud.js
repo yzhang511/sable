@@ -124,6 +124,7 @@
     this.from.set(this.cur);
     this.frameIdx = idx;
     this.lum = this.data.frames[idx].lum;
+    this.fade = null;
     if (animate === false || reduced.matches) {
       this._copyFrame(this.cur, idx);
       this.tween = 1;
@@ -143,15 +144,21 @@
     this.frameIdx = u < 0.5 ? a : b;
     var la = this.data.frames[a].lum, lb = this.data.frames[b].lum;
     if (!this.blendedLum || this.blendedLum.length !== la.length) this.blendedLum = new Uint8Array(la.length);
+    if (!this.fade || this.fade.length !== la.length) this.fade = new Float32Array(la.length);
     var maxStep = 0.15 / s;
     for (var j = 0; j < la.length; j++) {
       var i = 3 * j, dx = fb[i] - fa[i], dy = fb[i + 1] - fa[i + 1], dz = fb[i + 2] - fa[i + 2];
       var t = u;
-      // A pixel that jumps between surfaces has no reliable path. Switch
-      // samples at staggered times instead of drawing points through empty space.
-      if (la[j] < MIN_LUM || lb[j] < MIN_LUM || dx * dx + dy * dy + dz * dz > maxStep * maxStep) {
-        t = u > (Math.imul(j + 1, 2654435761) >>> 0) / 4294967296 ? 1 : 0;
+      // Fade out at a depth discontinuity instead of popping between
+      // surfaces. Missing endpoints never pull the point into empty space.
+      var fade = 1;
+      if (la[j] < MIN_LUM) { t = 1; fade = u; }
+      else if (lb[j] < MIN_LUM) { t = 0; fade = 1 - u; }
+      else if (dx * dx + dy * dy + dz * dz > maxStep * maxStep) {
+        t = u < 0.5 ? 0 : 1;
+        fade = Math.abs(2 * u - 1);
       }
+      this.fade[j] = fade;
       cur[i] = (fa[i] + dx * t) * s;
       cur[i + 1] = (fa[i + 1] + dy * t) * s;
       cur[i + 2] = (fa[i + 2] + dz * t) * s;
@@ -244,7 +251,9 @@
     pix.fill(0);
     zbuf.fill(1e9);
     var cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    var D = this.discrete ? 5.4 : 3.4, f = Math.min(w, h) * 1.05 * this.zoom, ox = w / 2, oy = h / 2;
+    var D = this.discrete ? 5.4 : 3.4;
+    var f = Math.min(w, h) * 1.05 * this.zoom;
+    var ox = w / 2, oy = this.discrete ? h * 0.34 : h / 2;
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
     var byCam = this.colorMode === 'camera';
     // little-endian RGBA packed as ABGR
@@ -285,8 +294,36 @@
       var col = view[i] ? lut1[l] : lut0[l];
       if (this.discrete) {
         // Use original luminance and depth to separate overlapping surfaces.
-        var gray = Math.max(78, Math.min(255, Math.round(85 + 0.85 * l + 83 * z2)));
-        col = (255 << 24) | gray * 0x010101;
+        var gray = Math.round(Math.max(42, Math.min(238, 62 + 1.55 * l + 85 * z2)));
+        var rig = i >= this.data.meta.rig_start && i < this.data.meta.wheel_start;
+        var wheel = i >= this.data.meta.wheel_start;
+        if (rig) {
+          // Fade the far support in profile so it does not cut across the face.
+          var farSide = Math.max(0, view[i] ? -sy : sy);
+          gray = Math.min(137, 58 + 1.20 * l + 8 * z2) * (1 - 0.65 * farSide * farSide);
+        }
+        // Keep the dark tire below the brightness of the paws.
+        if (wheel) gray = Math.min(94, 16 + 0.94 * l + 6 * z2);
+        // Distribute each dot over the pixels it actually covers. A moving
+        // point then slides between pixels instead of snapping to the grid.
+        if (this.fade) gray *= this.fade[i];
+        var radius = (rig ? 0.69 : 0.58) * dpr;
+        for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
+          if (ry < 0 || ry >= h) continue;
+          var wy = Math.min(1, radius + 0.5 - Math.abs(ry + 0.5 - py));
+          for (var rx = Math.floor(px - radius); rx < px + radius; rx++) {
+            if (rx < 0 || rx >= w) continue;
+            var wx = Math.min(1, radius + 0.5 - Math.abs(rx + 0.5 - px));
+            var index = ry * w + rx;
+            var intensity = Math.round(gray * wx * wy);
+            if (intensity > (pix[index] & 255)) {
+              // Keep coverage independent of hue until the shading pass.
+              pix[index] = intensity | (rig ? 256 : wheel ? 512 : 0);
+              zbuf[index] = d;
+            }
+          }
+        }
+        continue;
       }
       for (var yy = 0; yy < s; yy++) {
         var row = (y0 + yy) * w + x0;
@@ -296,9 +333,48 @@
         }
       }
     }
+    if (this.discrete) this._shadePoints(w, h, dpr);
     if (soft) this._shade(w, h, dpr);
     this.ctx.putImageData(this.img, 0, 0);
     if (this.showCams) this._drawCams(cy, sy, cp, sp, D, f, ox, oy, dpr);
+  };
+
+  // Packed canvas colors indexed by object and shaded intensity.
+  var pointColors = [ [255, 255, 255], [241, 245, 248], [248, 248, 248] ].map(function (rgb) {
+    var colors = new Uint32Array(256);
+    for (var i = 0; i < colors.length; i++) {
+      colors[i] = (255 << 24) | (Math.round(rgb[2] * i / 255) << 16) |
+        (Math.round(rgb[1] * i / 255) << 8) | Math.round(rgb[0] * i / 255);
+    }
+    return colors;
+  });
+
+  // Attenuate points behind a closer surface without hiding isolated limbs.
+  View.prototype._shadePoints = function (w, h, dpr) {
+    var pix = this.pix, z = this.zbuf, r = Math.round(2 * dpr);
+    // Convert to color only after every neighbor has been read.
+    var offsets = [-r, r, -r*w, r*w, -r*w-r, -r*w+r, r*w-r, r*w+r];
+    for (var y = r; y < h - r; y++) {
+      for (var x = r; x < w - r; x++) {
+        var p = y*w + x;
+        if (!pix[p]) continue;
+        var cover = 0;
+        for (var j = 0; j < offsets.length; j++) {
+          var neighbor = p + offsets[j];
+          var opacity = (pix[neighbor] & 255) / 255;
+          cover += opacity * Math.min(1, Math.max(0, (z[p] - z[neighbor] - 0.06) * 4));
+        }
+        var g = Math.round((pix[p] & 255) / (1 + 0.48 * cover));
+        // Preserve the original coverage for neighbors later in this pass.
+        pix[p] |= (g + 1) << 16;
+      }
+    }
+    for (var i = 0; i < pix.length; i++) {
+      var sample = pix[i];
+      if (!sample) continue;
+      var shaded = sample >>> 16;
+      pix[i] = pointColors[(sample >>> 8) & 3][shaded ? shaded - 1 : sample & 255];
+    }
   };
 
   /* depth fog + eye-dome lighting over the rendered depth buffer */

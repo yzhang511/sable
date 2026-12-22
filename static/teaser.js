@@ -23,11 +23,11 @@
   var AREA_COL = ['#b9a6ff', '#f08bb4', '#5b9bf0', '#7fd3c4', '#e6c65a', '#f6a862'];
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
-  var CLIP_URL = 'static/data/teaser_clip.json?v=8';
+  var CLIP_URL = 'static/data/teaser_clip.json?v=23';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
   var ORBIT_PERIOD = 24;
-  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.60, discrete: true };
+  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.42, discrete: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
@@ -169,6 +169,7 @@
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
     views.forEach(function (v) {
       v.yaw = yaw;
+      v.pitch = PITCH + 0.16 * Math.sin(yaw) ** 2;
       v.setBlend(k, k + 1, u);
     });
   }
