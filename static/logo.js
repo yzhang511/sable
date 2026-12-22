@@ -5,7 +5,7 @@
  * The mouse is one smooth implicit surface (a soft union of ellipsoids: pear-shaped body, round
  * head, pointed snout, big round ears, little feet, a long curling tail). Candidate points are
  * projected onto that surface and thinned to an even spacing, so the dots read as a clean scan.
- * Eyes, nose and whiskers are small dot patches added on top.
+ * The nose and whiskers are small dot patches added on top.
  */
 (function () {
   'use strict';
@@ -125,7 +125,7 @@
     pts.push({ l: p, n: rotY(grad(p), TURN), col: tone(p, g, fb), tag: g, small: false });
   });
 
-  // eyes and nose: dense dot patches laid on the head, found by marching rays in toward it
+  // nose: a dense dot patch laid on the snout tip, found by marching a ray in toward it
   function onSurface(from, dir) {
     var p = from.slice();
     for (var i = 0; i < 120; i++) {
@@ -145,13 +145,6 @@
     }
     return nrm;
   }
-  [-1, 1].forEach(function (side) {
-    var dir = norm([-side * 0.75, -0.15, -0.65]);
-    var c = onSurface([side * 0.75 + 0, 0.42, 1.1], dir);
-    var nrm = patch(c, 0.055, 0.06, 36, DEEP, 'eye');
-    pts.push({ l: [c[0] + nrm[0] * 0.045 - side * 0.006, c[1] + 0.02, c[2] + nrm[2] * 0.045 + 0.01], n: rotY(nrm, TURN),
-               col: [255, 255, 255], tag: 'eye', small: true, glint: true, cy: c[1] });
-  });
   patch(onSurface([0, 0.1, 1.4], [0, -0.05, -1]), 0.04, 0.034, 16, DEEP, 'nose');
   // whiskers: three fanned rows of fine dots on each side of the snout
   [-1, 1].forEach(function (side) {
