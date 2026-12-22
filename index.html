@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=6">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=12">
+  <link rel="stylesheet" href="static/style.css?v=13">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -73,8 +73,12 @@
           <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>SABLE</small></div><div class="loop-stage cloud-bg"><canvas id="loop-cloud-dec" role="img" aria-label="SABLE 3D point cloud of a head-fixed mouse, with the IBL wheel"></canvas><span class="stage-status" id="loop-status">Loading reconstruction…</span></div></div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="loop-panel">
-            <div class="loop-head"><span>Decoded views</span><small>Left · Right</small></div>
-            <div class="loop-stage loop-cameras"><div class="loop-pair"><img src="static/images/ibl/teaser-decoded.webp" alt="Left and right views decoded from neural activity by SABLE in Figure 3C"></div></div>
+            <div class="loop-head"><span>Decoded views</span>
+              <select id="loop-source" aria-label="Decoded view source">
+                <option value="video">From video</option>
+                <option value="spikes">From spikes</option>
+              </select></div>
+            <div class="loop-stage loop-cameras"><div class="loop-pair"><img id="loop-renders" src="static/images/ibl/teaser-renders.webp" alt="Left and right video reconstructions showing the mouse, rig and wheel"><img hidden id="loop-decoded" src="static/images/ibl/teaser-decoded.webp" alt="Left and right views decoded from neural activity by SABLE in Figure 3C"></div></div>
           </div>
         </div>
       </div>
@@ -92,7 +96,7 @@
         </div>
       </div>
       <div class="loop-legend" aria-label="Brain areas"></div>
-      <figcaption class="note">The original views follow the 3D clip. The decoded pair is a still from Figure 3C. The neural traces play independently.
+      <figcaption class="note">The full scenes are SABLE video reconstructions synchronized with the original views and 3D clip. Choose “From spikes” to see the neural decoding example from Figure 3C (still). The neural traces play independently.
         <details><summary>About the 3D clip</summary>The stabilized SABLE cloud includes interpolated gaps on the crown, left cheek, chest and rig joints. The fitted wheel uses recorded IBL imagery.</details>
       </figcaption>
     </figure>
@@ -296,7 +300,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=7"></script>
 <script src="static/cloud.js?v=18"></script>
-<script src="static/teaser.js?v=30"></script>
+<script src="static/teaser.js?v=31"></script>
 <script src="static/site.js?v=3"></script>
 </body>
 </html>

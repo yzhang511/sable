@@ -71,6 +71,8 @@ canvas.is-grabbing { cursor: grabbing; }
 .loop-panel { min-width: 0; }
 .loop-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 2px 4px; font-size: 0.84rem; font-weight: 600; }
 .loop-head small { color: var(--muted); font-weight: 500; font-size: 0.76rem; text-align: right; }
+#loop-source { font: inherit; font-size: .9em; font-weight: 500; color: var(--muted); background: transparent; border: 0; padding: 0; cursor: pointer; }
+.loop-pair img[hidden] { display: none; }
 .loop-stage { position: relative; height: clamp(128px, 14vw, 174px); border-radius: 10px; border: 1px solid var(--line); overflow: hidden; background: #07080b; }
 .loop-stage > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .loop-stage.cloud-bg > canvas { cursor: default; }
@@ -105,6 +107,7 @@ canvas.is-grabbing { cursor: grabbing; }
 @media (max-width: 560px) {
   .loop-row-head h3 { font-size: .87rem; }
   .loop-grid { grid-template-columns: minmax(0, 1fr) 18px minmax(0, 1fr); gap: 4px; }
+  .loop-grid .loop-panel { align-self: end; }
   .loop-head { flex-direction: row; flex-wrap: wrap; gap: 0 4px; }
   .loop-head small { font-size: .64rem; }
   .loop-cameras .loop-pair { max-width: 218px; }

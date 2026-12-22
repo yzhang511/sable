@@ -160,6 +160,15 @@
     ctx.fillStyle = COL.head; ctx.globalAlpha = 0.9; ctx.fillRect(W - 1.5, 0, 1.5, H); ctx.globalAlpha = 1;
   }
   var inputs = document.getElementById('loop-inputs');
+  var renders = document.getElementById('loop-renders');
+  var decoded = document.getElementById('loop-decoded');
+  var source = document.getElementById('loop-source');
+  function updateSource() {
+    renders.hidden = source.value === 'spikes';
+    decoded.hidden = !renders.hidden;
+  }
+  source.addEventListener('change', updateSource);
+  updateSource();
   var inputFrame = -1;
   function drawAll(t) {
     panels.forEach(function (p) { size(p); drawRaster(p, t); });
@@ -172,7 +181,7 @@
     var frameIndex = Math.round(x);
     if (inputFrame !== frameIndex) {
       inputFrame = frameIndex;
-      inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
+      renders.style.transform = inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
     }
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
     views.forEach(function (v) {

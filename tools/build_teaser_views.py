@@ -1,4 +1,4 @@
-"""Export the two input cameras and the published SABLE decoding example."""
+"""Export the two input cameras, video reconstructions, and the published SABLE decoding example."""
 from pathlib import Path
 
 from PIL import Image
@@ -12,11 +12,14 @@ def build():
     pngs = sorted((INFER_ROOT / 'png' / SESSION).glob('*.png'))
     # Each row contains both cameras for the corresponding point-cloud frame.
     sheet = Image.new('L', (640, 320 * len(RUN)))
+    renders = sheet.copy()
     for i, pair in enumerate(RUN):
         with Image.open(pngs[pair]) as frame:
             for col in range(2):
                 sheet.paste(crop_tile(frame, 'target', col).convert('L'), (320 * col, 320 * i))
+                renders.paste(crop_tile(frame, 'render', col).convert('L'), (320 * col, 320 * i))
     sheet.save(images / 'ibl' / 'teaser-inputs.webp', quality=90)
+    renders.save(images / 'ibl' / 'teaser-renders.webp', quality=90)
 
     # Figure 3C, SABLE column only. The two rows are left and right views.
     with Image.open(images / 'paper' / 'fig3_decoded_frames.jpg') as figure:
