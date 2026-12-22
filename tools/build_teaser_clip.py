@@ -70,6 +70,14 @@ def build(out_dir: Path) -> dict:
     view_id = (indices >= IMG_SIZE ** 2).astype(np.uint8)
     traj = np.stack([(s['points'][indices] - center) @ rot.T * scale for s in scenes])
     align_clip(traj, lum, view_id, y[sample])
+    # Both views see both paws. Keep the near foreleg in each camera crop
+    # and reject samples that project across the midline. These image-space
+    # bounds are specific to the ten Mouse A pairs above.
+    row, col = y[sample], x[sample]
+    lower = row > np.where(view_id == 0, 144, 166)
+    far_paw = np.where(view_id == 0, col < 99, col > 187)
+    wrong_side = np.where(view_id == 0, traj[:, :, 0] < 0, traj[:, :, 0] > 0)
+    lum[lower & (far_paw | wrong_side)] = 0
     # Suppress isolated background points without moving foreground samples.
     lum[np.linalg.norm(traj, axis=2) > 1.15] = 0
     bound = float(np.abs(traj).max())
@@ -92,7 +100,7 @@ def build(out_dir: Path) -> dict:
     data_dir = out_dir / 'data'
     (data_dir / 'teaser_clip.bin').write_bytes(bytes(blob))
     entry = {
-        'session': 'teaser-clip', 'version': 7,
+        'session': 'teaser-clip', 'version': 8,
         'source_session': SESSION,
         'label': 'Mouse A',
         'file': 'static/data/teaser_clip.bin',
