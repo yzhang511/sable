@@ -81,26 +81,38 @@
       });
       for (r = 0; r < N_REGIONS; r++) energy[r][k] = cnt[r] ? sum[r] / cnt[r] : 0;
     }
-    energy.forEach(function (e) {   // each region's motion scaled to [0.15, 1] so every region bursts
+    // keep what is specific to each region: subtract the across-region mean, at half weight
+    for (k = 0; k < nF; k++) {
+      var mean = 0;
+      for (r = 0; r < N_REGIONS; r++) mean += energy[r][k] / N_REGIONS;
+      for (r = 0; r < N_REGIONS; r++) energy[r][k] -= 0.5 * mean;
+    }
+    energy.forEach(function (e) {   // each region's motion scaled to [0.05, 1] so every region bursts
       var lo = Math.min.apply(null, e), hi = Math.max.apply(null, e);
-      for (var k2 = 0; k2 < e.length; k2++) e[k2] = 0.15 + 0.85 * (hi > lo ? (e[k2] - lo) / (hi - lo) : 0.5);
+      for (var k2 = 0; k2 < e.length; k2++) e[k2] = 0.05 + 0.95 * (hi > lo ? (e[k2] - lo) / (hi - lo) : 0.5);
     });
     // neurons: most tuned to one region (with a lag), some untuned; rows grouped by region
     neurons = [];
     for (var m = 0; m < N_NEURONS; m++) {
-      var tuned = rand() > 0.15;
+      var tuned = rand() > 0.1;
       neurons.push({
         region: tuned ? Math.floor(rand() * N_REGIONS) : N_REGIONS,
-        base: tuned ? 1 + rand() * 5 : 3 + rand() * 9,
-        gain: tuned ? 25 + rand() * 50 : 0,
+        base: tuned ? 0.3 + rand() * 1.5 : 2 + rand() * 6,
+        gain: tuned ? 45 + rand() * 60 : 0,
         lag: rand() * 0.15,
-        sharp: 1 + rand() * 2
+        sharp: 1 + rand() * 1.5
       });
     }
     neurons.sort(function (a, b) { return a.region - b.region || b.gain - a.gain; });
     neurons.forEach(function (nr) {
-      nr.spikes = [];
-      for (var t = 0; t < D; t += DT) if (rand() < rate(nr, t) * DT) nr.spikes.push(t);
+      nr.spikes = []; nr.peak = 0;
+      for (var t = 0; t < D; t += DT) {
+        var r = rate(nr, t);
+        if (r > nr.peak) nr.peak = r;
+        if (rand() < r * DT) nr.spikes.push(t);
+      }
+      // heat scale: tuned neurons span base..peak, untuned ones stay a faint constant
+      nr.scale = Math.max(1, nr.peak - nr.base);
     });
   }
   // speed profile inside a segment: derivative of smootherstep, peak-normalized
@@ -154,9 +166,9 @@
       var step = 3, h = COL.heat;
       ctx.fillStyle = 'rgb(' + h[0] + ',' + h[1] + ',' + h[2] + ')';
       neurons.forEach(function (nr, c) {
-        var y = c * rowH, peak = nr.base + nr.gain;
+        var y = c * rowH;
         for (var x = x0; x < W; x += step) {
-          var a = Math.min(1, rate(nr, t0 + x / pxs) / peak);
+          var a = nr.region < N_REGIONS ? Math.pow(Math.min(1, (rate(nr, t0 + x / pxs) - nr.base) / nr.scale), 0.6) : 0.1;
           if (a < 0.04) continue;
           ctx.globalAlpha = a * fadeAt(x);
           ctx.fillRect(x, y, step + 0.5, Math.max(1, rowH - 0.4));
