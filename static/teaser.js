@@ -1,40 +1,43 @@
-/* Teaser: a live two-way loop between neural activity and SABLE's 3D behavior.
+/* Teaser: decoding and encoding between neural activity and SABLE's 3D behavior, in real time.
  *
- * One clock drives both panels. The 3D panel plays the real SABLE reconstructions of held-out
- * mouse A (static/data, via SableCloud), blending continuously between its saved moments. The
- * neural panel is ILLUSTRATIVE: 64 simulated neurons whose firing rates follow the motion of
- * body regions of that same cloud, so spikes and movement stay coupled.
- *
+ * Two stacked rows share one clock:
  * - Decode: recorded spikes scroll in (NeuroLens-style raster, playhead at the right edge) and
- *   the cloud is labeled as the decoded output.
- * - Encode: the cloud is the input and the raster shows the predicted firing rates as a heat map.
- * The two directions alternate every PHASE seconds; the buttons switch directly.
+ *   SABLE's 3D point cloud plays the matching behavior.
+ * - Encode: the same 3D behavior plays and the predicted firing rates scroll in as a heat map.
+ * The clouds are the real SABLE reconstructions of held-out mouse A (static/data, via
+ * SableCloud), blended continuously between its saved moments; they are not interactive. The
+ * neural activity is ILLUSTRATIVE: 64 simulated neurons whose firing follows the motion of
+ * body regions of that same cloud, so spikes and movement stay coupled.
  */
 (function () {
   'use strict';
   var fig = document.getElementById('loop');
   var Cloud = window.SableCloud;
   if (!fig || !Cloud) return;
-  var raster = document.getElementById('loop-raster');
-  var rctx = raster.getContext('2d');
   var status = document.getElementById('loop-status');
   var playBtn = document.getElementById('loop-play');
-  var modeBtns = Array.prototype.slice.call(fig.querySelectorAll('.loop-mode'));
-  var roles = Array.prototype.slice.call(fig.querySelectorAll('.loop-role'));
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var SEG = 1.5;          // s between saved cloud moments
   var WINDOW = 4;         // s of activity visible in the raster
-  var PHASE = 9;          // s per direction before switching
   var FLASH = 0.25;       // s a spike stays lit after the playhead
   var FADE_FRAC = 0.3;    // leftmost fraction of the raster that fades out
   var N_NEURONS = 64, N_REGIONS = 4, DT = 0.002;
   var COL = { bg: '#07080b', ink: '#d6d9e2', head: '#ececf1', heat: [240, 163, 94] };
   var REGION_COL = ['#b9a6ff', '#f6a862', '#4E86E0', '#7fc8a9'];
 
-  var view = new Cloud.View(document.getElementById('loop-cloud'), { spin: true, yaw: 0.45, pitch: 0.14, zoom: 1.3 });
+  var cloudOpts = { interactive: false, spin: false, yaw: 0.45, pitch: 0.14, zoom: 1.6 };
+  var views = [
+    new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
+    new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
+  ];
+  var panels = [
+    { cv: document.getElementById('loop-spikes'), kind: 'spikes', W: 0, H: 0 },
+    { cv: document.getElementById('loop-rates'), kind: 'rates', W: 0, H: 0 }
+  ];
+  panels.forEach(function (p) { p.ctx = p.cv.getContext('2d'); });
   var data = null, nF = 0, D = 0, neurons = [], energy = null;
-  var mode = 'decode', playing = !reduce, clock = WINDOW, phaseT = 0;
+  var playing = !reduce, clock = WINDOW;
 
   /* ---------- seeded randomness so the simulation is identical on every load ---------- */
   var seed = 7;
@@ -126,21 +129,22 @@
   function smoother(u) { return u * u * u * (u * (u * 6 - 15) + 10); }
 
   /* ---------- drawing ---------- */
-  var dpr = Math.min(2, window.devicePixelRatio || 1), W = 0, H = 0;
-  function size() {
-    var w = raster.clientWidth, h = raster.clientHeight;
-    if (!w || !h || (w === W && h === H)) return;
-    W = w; H = h; raster.width = Math.round(W * dpr); raster.height = Math.round(H * dpr);
+  var dpr = Math.min(2, window.devicePixelRatio || 1);
+  function size(p) {
+    var w = p.cv.clientWidth, h = p.cv.clientHeight;
+    if (!w || !h || (w === p.W && h === p.H)) return;
+    p.W = w; p.H = h; p.cv.width = Math.round(w * dpr); p.cv.height = Math.round(h * dpr);
   }
-  function fadeAt(x) { var u = x / (W * FADE_FRAC); return u >= 1 ? 1 : u * u; }
-  function drawRaster(t) {
+  function drawRaster(p, t) {
+    var W = p.W, H = p.H;
     if (!W) return;
-    var ctx = rctx, t0 = t - WINDOW, pxs = W / WINDOW, strip = 4, x0 = strip + 3;
+    var ctx = p.ctx, t0 = t - WINDOW, pxs = W / WINDOW, strip = 4, x0 = strip + 3;
+    var fadeAt = function (x) { var u = x / (W * FADE_FRAC); return u >= 1 ? 1 : u * u; };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, W, H);
     var rowH = H / N_NEURONS, tick = Math.max(1, rowH - 0.6);
     var xOf = function (s) { return (s - t0) * pxs; };
-    if (mode === 'decode') {
+    if (p.kind === 'spikes') {
       var lit = [];
       ctx.fillStyle = COL.ink;
       neurons.forEach(function (nr, c) {
@@ -162,7 +166,7 @@
         ctx.globalAlpha = 1; ctx.fillRect(l[0] - 0.5 * l[2], l[1], 1.25 + 1.5 * l[2], tick);
       });
     } else {
-      // predicted firing rate per neuron as a heat strip, brightest at the playhead
+      // predicted firing rate per neuron as a heat strip
       var step = 3, h = COL.heat;
       ctx.fillStyle = 'rgb(' + h[0] + ',' + h[1] + ',' + h[2] + ')';
       neurons.forEach(function (nr, c) {
@@ -188,24 +192,18 @@
     ctx.fillStyle = g; ctx.fillRect(W - 28, 0, 28, H);
     ctx.fillStyle = COL.head; ctx.globalAlpha = 0.9; ctx.fillRect(W - 1.5, 0, 1.5, H); ctx.globalAlpha = 1;
   }
-  function drawCloud(t) {
-    var tt = wrap(t), k = Math.floor(tt / SEG) % nF, u = tt / SEG - Math.floor(tt / SEG);
-    view.setBlend(k, (k + 1) % nF, smoother(u));
+  function drawAll(t) {
+    panels.forEach(function (p) { size(p); drawRaster(p, t); });
+    var tt = wrap(t), k = Math.floor(tt / SEG) % nF, u = smoother(tt / SEG - Math.floor(tt / SEG));
+    views.forEach(function (v) { v.setBlend(k, (k + 1) % nF, u); });
   }
 
-  /* ---------- modes and playback ---------- */
-  function setMode(m) {
-    mode = m; phaseT = 0; fig.dataset.mode = m;
-    modeBtns.forEach(function (b) { var on = b.dataset.mode === m; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on); });
-    roles.forEach(function (r) { r.textContent = r.getAttribute('data-' + m); });
-    if (data) drawRaster(clock);
-  }
+  /* ---------- playback ---------- */
   function setPlaying(on) {
     playing = on; fig.classList.toggle('is-paused', !on);
     playBtn.setAttribute('aria-pressed', on); playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
     if (on) kick();
   }
-  modeBtns.forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
   playBtn.addEventListener('click', function () { setPlaying(!playing); });
 
   var visible = true, raf = 0, last = null;
@@ -214,10 +212,7 @@
     if (!playing || !visible || document.hidden) { last = null; return; }
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
     clock += dt; if (clock > D + WINDOW) clock -= D;
-    phaseT += dt;
-    if (phaseT >= PHASE) setMode(mode === 'decode' ? 'encode' : 'decode');
-    fig.style.setProperty('--phase', Math.min(1, phaseT / PHASE).toFixed(4));
-    size(); drawRaster(clock); drawCloud(clock);
+    drawAll(clock);
     kick();
   }
   function kick() { if (!raf && data) raf = requestAnimationFrame(frame); }
@@ -225,14 +220,16 @@
     new IntersectionObserver(function (es) { visible = es[0].isIntersecting; if (visible) kick(); }, { threshold: 0.05 }).observe(fig);
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
-  if ('ResizeObserver' in window) new ResizeObserver(function () { size(); if (data) drawRaster(clock); }).observe(raster);
+  if ('ResizeObserver' in window) {
+    new ResizeObserver(function () { if (data) drawAll(clock); }).observe(fig);
+  }
 
   Cloud.load().then(function (m) { return Cloud.loadSession(m.sessions[0]); }).then(function (d) {
     data = d; nF = d.frames.length; D = nF * SEG;
-    view.setSession(d, 0);
+    views.forEach(function (v) { v.setSession(d, 0); });
     buildNeurons();
     status.hidden = true;
-    size(); drawRaster(clock); drawCloud(clock);
+    drawAll(clock);
     setPlaying(playing);
   }).catch(function (err) {
     console.error(err);

@@ -5,7 +5,7 @@
  * The mouse is one smooth implicit surface (a soft union of ellipsoids: pear-shaped body, round
  * head, pointed snout, big round ears, little feet, a long curling tail). Candidate points are
  * projected onto that surface and thinned to an even spacing, so the dots read as a clean scan.
- * The nose and whiskers are small dot patches added on top.
+ * The nose is a small dense dot patch added on top.
  */
 (function () {
   'use strict';
@@ -146,25 +146,14 @@
     return nrm;
   }
   patch(onSurface([0, 0.1, 1.4], [0, -0.05, -1]), 0.04, 0.034, 16, DEEP, 'nose');
-  // whiskers: three fanned rows of fine dots on each side of the snout
-  [-1, 1].forEach(function (side) {
-    [-0.22, 0, 0.22].forEach(function (a) {
-      for (var i = 2; i <= 12; i++) {
-        var s2 = i / 12;
-        pts.push({ l: [side * (0.07 + 0.3 * s2), 0.06 + Math.sin(a) * 0.3 * s2 - 0.03 * s2 * s2, 0.66 - 0.08 * s2],
-                   n: [0, 0, 1], col: WHITE, tag: 'whisker', small: true, wx: side, ws: s2, rad: 0.45 });
-      }
-    });
-  });
 
-  // posed point: blink, a little head nod, ear and whisker twitch, breathing
+  // posed point: a little head nod, ear twitch, breathing
   var tilt = 0, breath = 0, LIGHT = norm([-0.4, 0.6, 0.7]);
   function pose(q, blink) {
     var p = q.l;
     if (q.tag === 'eye' && !q.glint) p = [p[0], q.cy + (p[1] - q.cy) * blink, p[2]];
-    if (q.tag === 'whisker') p = [p[0], p[1] + Math.sin(tilt * 20 + q.wx) * 0.02 * q.ws, p[2]];
     if (q.tag === 'ear') p = [p[0], p[1], p[2] + tilt * 0.4 * (p[1] - 0.3)];
-    if (q.tag === 'head' || q.tag === 'ear' || q.tag === 'eye' || q.tag === 'nose' || q.tag === 'whisker') {
+    if (q.tag === 'head' || q.tag === 'ear' || q.tag === 'eye' || q.tag === 'nose') {
       var d = rotX([p[0], p[1] - 0.1, p[2] - 0.2], -tilt * 0.6);
       p = [d[0], d[1] + 0.1, d[2] + 0.2];
     }
@@ -252,7 +241,7 @@
       // back-face test against the viewer: points on the far side are drawn faint
       var nz = -q.n[0] * sy * cp + q.n[1] * sp + q.n[2] * cy * cp;
       var sh = q.small ? 1 : 0.72 + 0.28 * Math.max(0, dot(q.n, LIGHT));
-      buf.push([pr[2], pr[0], pr[1], [q.col[0] * sh, q.col[1] * sh, q.col[2] * sh], q.tag === 'whisker' || nz > -0.05 ? 0.95 : q.small ? 0 : 0.1, q.rad || (q.small ? 0.85 : 0.72)]);
+      buf.push([pr[2], pr[0], pr[1], [q.col[0] * sh, q.col[1] * sh, q.col[2] * sh], nz > -0.05 ? 0.95 : q.small ? 0 : 0.1, q.rad || (q.small ? 0.85 : 0.72)]);
       // the same point as seen by each camera, if it faces that camera
       for (var k = 0; k < 2; k++) {
         var cam = cams[k];
