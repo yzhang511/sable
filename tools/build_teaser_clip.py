@@ -16,6 +16,35 @@ RUN = list(range(2, 12))   # consecutive pairs: the front paw lifts and moves
 
 
 
+def align_clip(traj, lum, view_id, rows):
+    """Remove camera drift using the fixed head, without fitting anatomy."""
+    ref = len(traj) // 2
+    head = rows < np.where(view_id == 0, 131, 145)
+    for side in (0, 1):
+        camera = view_id == side
+        for frame in range(len(traj)):
+            if frame == ref:
+                continue
+            valid = (head & camera & (lum[frame] >= MIN_LUM) & (lum[ref] >= MIN_LUM))
+            src, dst = traj[frame, valid], traj[ref, valid]
+            # Trim unreliable edges and solve for a rigid transform only.
+            keep = np.ones(len(src), dtype=bool)
+            for _ in range(3):
+                a, b = src[keep].mean(0), dst[keep].mean(0)
+                u, _, vt = np.linalg.svd((src[keep] - a).T @ (dst[keep] - b))
+                if np.linalg.det(u @ vt) < 0:
+                    u[:, -1] *= -1
+                rotation = u @ vt
+                residual = np.linalg.norm((src - a) @ rotation + b - dst, axis=1)
+                keep = residual <= np.quantile(residual, 0.75)
+            traj[frame, camera] = (traj[frame, camera] - a) @ rotation + b
+
+    # This mouse is head-fixed. Reuse actual reference samples above the
+    # forelegs so reconstruction noise cannot animate the face or head plate.
+    traj[:, head] = traj[ref, head]
+    lum[:, head] = lum[ref, head]
+
+
 def build(out_dir: Path) -> dict:
     """Export both surfaces with shared point indices across time."""
     glbs = sorted((INFER_ROOT / 'glb' / SESSION).glob('*.glb'))
@@ -40,6 +69,7 @@ def build(out_dir: Path) -> dict:
     lum = lum[:, sample]
     view_id = (indices >= IMG_SIZE ** 2).astype(np.uint8)
     traj = np.stack([(s['points'][indices] - center) @ rot.T * scale for s in scenes])
+    align_clip(traj, lum, view_id, y[sample])
     # Suppress isolated background points without moving foreground samples.
     lum[np.linalg.norm(traj, axis=2) > 1.15] = 0
     bound = float(np.abs(traj).max())
@@ -62,7 +92,7 @@ def build(out_dir: Path) -> dict:
     data_dir = out_dir / 'data'
     (data_dir / 'teaser_clip.bin').write_bytes(bytes(blob))
     entry = {
-        'session': 'teaser-clip', 'version': 6,
+        'session': 'teaser-clip', 'version': 7,
         'source_session': SESSION,
         'label': 'Mouse A',
         'file': 'static/data/teaser_clip.bin',

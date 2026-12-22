@@ -13,7 +13,7 @@
   var playBtn = document.getElementById('loop-play');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  var SEG = 0.14;          // s per reconstructed frame of the clip (slowed down)
+  var SEG = 0.22;          // s per reconstructed frame of the clip (slowed down)
   var WINDOW = 4;         // s of activity visible in the raster
   var FLASH = 0.25;       // s a spike stays lit after the playhead
   var FADE_FRAC = 0.3;    // leftmost fraction of the raster that fades out
@@ -23,10 +23,10 @@
   var AREA_COL = ['#b9a6ff', '#f08bb4', '#5b9bf0', '#7fd3c4', '#e6c65a', '#f6a862'];
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
-  var CLIP_URL = 'static/data/teaser_clip.json?v=6';
+  var CLIP_URL = 'static/data/teaser_clip.json?v=7';
   // Sweep from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.11;
-  var ORBIT_PERIOD = 18;
+  var ORBIT_PERIOD = 24;
   var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, zoom: 1.86, discrete: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
@@ -165,11 +165,12 @@
     // the clip plays forward then backward, so the loop has no jump
     var x = cloudClock / SEG % (2 * (nF - 1));
     if (x > nF - 1) x = 2 * (nF - 1) - x;
-    // Keep each reconstruction intact. Interpolating pixel indices can
-    // stretch the muzzle when a pixel switches from mouse to background.
-    var k = Math.round(x);
+    var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
-    views.forEach(function (v) { v.set('yaw', yaw); v.setFrame(k, false); });
+    views.forEach(function (v) {
+      v.yaw = yaw;
+      v.setBlend(k, k + 1, u);
+    });
   }
 
   /* ---------- playback ---------- */

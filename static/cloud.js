@@ -139,11 +139,24 @@
   View.prototype.setBlend = function (a, b, u) {
     if (!this.data) return;
     var fa = this.data.frames[a].xyz, fb = this.data.frames[b].xyz, s = this.data.meta.scale, cur = this.cur;
-    for (var i = 0; i < cur.length; i++) cur[i] = (fa[i] + (fb[i] - fa[i]) * u) * s;
+
     this.frameIdx = u < 0.5 ? a : b;
     var la = this.data.frames[a].lum, lb = this.data.frames[b].lum;
     if (!this.blendedLum || this.blendedLum.length !== la.length) this.blendedLum = new Uint8Array(la.length);
-    for (var j = 0; j < la.length; j++) this.blendedLum[j] = Math.round(la[j] + u * (lb[j] - la[j]));
+    var maxStep = 0.15 / s;
+    for (var j = 0; j < la.length; j++) {
+      var i = 3 * j, dx = fb[i] - fa[i], dy = fb[i + 1] - fa[i + 1], dz = fb[i + 2] - fa[i + 2];
+      var t = u;
+      // A pixel that jumps between surfaces has no reliable path. Switch
+      // samples at staggered times instead of drawing points through empty space.
+      if (la[j] < MIN_LUM || lb[j] < MIN_LUM || dx * dx + dy * dy + dz * dz > maxStep * maxStep) {
+        t = u > (Math.imul(j + 1, 2654435761) >>> 0) / 4294967296 ? 1 : 0;
+      }
+      cur[i] = (fa[i] + dx * t) * s;
+      cur[i + 1] = (fa[i + 1] + dy * t) * s;
+      cur[i + 2] = (fa[i + 2] + dz * t) * s;
+      this.blendedLum[j] = Math.round(la[j] + t * (lb[j] - la[j]));
+    }
     this.lum = this.blendedLum;
     this.tween = 1;
     this.dirty = true;
