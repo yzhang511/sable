@@ -1,4 +1,4 @@
-"""Export paired Mouse A predictions from a held-out trial. Run in a scratch directory."""
+"""Export paired Mouse B predictions from a held-out trial. Run in a scratch directory."""
 import json
 import sys
 from pathlib import Path
@@ -14,12 +14,12 @@ import torch
 import torch.nn.functional as F
 from gsplat.cuda import _torch_impl as gs
 
-SESSION = '4b00df29-3769-43be-bb40-128b1cba6d35'
+SESSION = '781b35fd-e1f0-4d14-b2bb-95b7263082bb'
 ROOT = Path('/work/hdd/bfsr/xdai3/project3d/twoview3d_ckpts/beast_sable/'
             'ibl_pretrain_restricted_sessions/21047248/latents/img_tokens_compressed') / SESSION
 EST = ROOT / 'img_tokens_compressed_estimated' / SESSION
 MODEL = EST / 'finetuned_decoder_1e-4'
-TRIAL = 12
+TRIAL = 47   # clearest paw movement of 12 rendered, shortlisted from 240 held-out trials
 BINS = range(0, 60, 6)
 
 
@@ -104,16 +104,19 @@ def region_masks():
     Returns:
         Integer array (2, 320, 320): 0 unused, 1 mouse, 2 head plate and post, 3 wheel.
     """
-    mouse = ([(40, 88), (78, 34), (98, 30), (142, 40), (150, 58), (258, 60), (250, 110),
-              (214, 176), (150, 182), (78, 192), (88, 160), (94, 122), (58, 116)],
-             [(300, 92), (270, 48), (240, 40), (196, 46), (190, 78), (68, 84), (80, 140),
-              (124, 196), (180, 200), (252, 200), (228, 170), (222, 140), (280, 124)])
-    rig = ([[(142, 22), (320, 18), (320, 60), (166, 58), (142, 50)],
-            [(278, 60), (320, 60), (320, 320), (278, 320)]],
-           [[(0, 38), (188, 28), (196, 46), (190, 72), (0, 80)],
-            [(0, 80), (52, 86), (56, 320), (0, 320)]])
-    wheel = ([(74, 196), (100, 180), (214, 176), (256, 230), (278, 320), (52, 320), (56, 250)],
-             [(124, 196), (252, 200), (284, 236), (300, 320), (72, 320), (92, 240)])
+    mouse = ([(62, 0), (165, 0), (165, 20), (205, 32), (210, 58), (256, 62), (252, 118),
+              (232, 160), (205, 182), (160, 188), (125, 208), (92, 210), (60, 232), (56, 222),
+              (76, 185), (80, 150), (72, 100), (40, 92), (24, 66)],
+             [(60, 92), (60, 80), (130, 45), (160, 38), (165, 0), (232, 0), (270, 64), (260, 92),
+              (230, 112), (216, 150), (216, 184), (180, 182), (150, 178), (145, 200), (120, 214),
+              (70, 172)])
+    rig = ([[(165, 0), (320, 0), (320, 62), (258, 64), (255, 58), (210, 56), (205, 32), (165, 20)],
+            [(292, 62), (320, 62), (320, 320), (298, 320)]],
+           [[(0, 0), (160, 0), (160, 38), (130, 45), (55, 45), (50, 98), (0, 98)],
+            [(0, 98), (24, 98), (37, 320), (0, 320)]])
+    wheel = ([(60, 232), (92, 206), (200, 186), (250, 235), (290, 320), (45, 320), (44, 270)],
+             [(100, 215), (150, 178), (235, 198), (262, 208), (280, 245), (286, 320), (52, 320),
+              (70, 260)])
     labels = []
     for side in range(2):
         image = Image.new('L', (320, 320))
@@ -127,7 +130,7 @@ def region_masks():
 
 
 def clean(xyz, poses, labels):
-    """Denoise depth along each camera ray and remove camera drift between frames.
+    """Denoise depth along each camera ray and remove camera drift and offset.
 
     Args:
         xyz: Predicted Gaussian centers (frames, 2, 320, 320, 3).
@@ -150,7 +153,7 @@ def clean(xyz, poses, labels):
     points = origin+rays*smooth[..., None]
     # the head and plate are fixed, so their rigid motion is camera drift
     rows = np.arange(320)[None, :, None]
-    fixed = (labels == 2) | ((labels == 1) & (rows < 110))
+    fixed = (labels == 2) | ((labels == 1) & (rows < 85))
     ref = len(points)//2
     for t in range(len(points)):
         for side in range(2):
@@ -160,6 +163,14 @@ def clean(xyz, poses, labels):
             u, _, vt = np.linalg.svd((src-a).T @ (dst-b))
             rot = u @ np.diag([1, 1, np.sign(np.linalg.det(u @ vt))]) @ vt
             points[t, side] = (points[t, side]-a) @ rot+b
+    # the two predicted poses disagree slightly: shift each view as a rigid whole so
+    # that both observations of the nose tip meet halfway
+    tips = [np.median(points[ref, side, y-6:y+7, x-6:x+7].reshape(-1, 3), axis=0)
+            for side, (x, y) in enumerate(((38, 66), (258, 68)))]
+    middle = np.mean(tips, axis=0)
+    print('nose offset between views', tips[1]-tips[0])
+    for side in range(2):
+        points[:, side] += middle-tips[side]
     return points, valid
 
 
@@ -189,11 +200,26 @@ def pack():
         grids.append(grid)
     keep = np.where(labels == 1, *grids) & (labels > 0) & (valid.mean(0) >= 0.7)
     idx = np.flatnonzero(keep)
-    idx = idx[np.argsort(labels.ravel()[idx], kind='stable')]
     region = labels.ravel()[idx]
+    lum = images.reshape(len(frames), -1)[:, idx].astype(float)
+    # light fur saturates the viewer's tone curve, so scale the mouse down
+    lum[:, region == 1] *= 0.6
     # dark fur and tire are real surfaces: lift them to the viewer's visible minimum
-    lum = np.maximum(images.reshape(len(frames), -1)[:, idx], 16)
+    lum = np.maximum(lum, 16)
     lum[~valid.reshape(len(frames), -1)[:, idx]] = 0
+
+    # a paw on the wheel is brighter than the tire: per frame, show it as mouse, not wheel
+    rows = np.arange(320)[None, None, :, None]
+    paw = (gaussian_filter(images.astype(float), (0, 0, 1.5, 1.5)) > 58) & (rows < 285)
+    paw = (paw & (labels == 3)).reshape(len(frames), -1)
+    lum[:, region == 3] *= ~paw[:, idx[region == 3]]
+    fine = np.flatnonzero(grids[0].ravel() & paw.any(0))
+    lum_paw = np.maximum(images.reshape(len(frames), -1)[:, fine], 60)*paw[:, fine]
+    idx = np.concatenate([fine, idx])
+    region = np.concatenate([np.ones(len(fine), int), region])
+    lum = np.concatenate([lum_paw, lum], axis=1).astype('u1')
+    order = np.argsort(region, kind='stable')
+    idx, region, lum = idx[order], region[order], lum[:, order]
 
     # flip OpenCV y,z to the viewer convention
     flip = np.array([1, -1, -1])
@@ -224,7 +250,7 @@ def pack():
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session='teaser-spikes', source_session=SESSION, test_trial=TRIAL,
-                file='static/data/teaser_spikes.bin', version=2, n_points=len(idx),
+                file='static/data/teaser_spikes.bin', version=3, n_points=len(idx),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / 'data/teaser_spikes.bin').write_bytes(blob)

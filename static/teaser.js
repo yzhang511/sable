@@ -1,4 +1,4 @@
-/* The decoding and encoding rows use distinct Mouse A clips. Within each row,
+/* The decoding row shows Mouse B and the encoding row Mouse A. Within each row,
  * the cloud and camera strip share a frame. The neural traces loop independently.
  * Neural data covers 64 neurons over 12 held-out test trials of the same session, exported by
  * tools/build_teaser_neural.py. Rasters and rates are colored and grouped by brain area.
@@ -22,7 +22,7 @@
   var AREA_COL = ['#b9a6ff', '#f08bb4', '#5b9bf0', '#7fd3c4', '#e6c65a', '#f6a862'];
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
-  var SPIKE_URL = 'static/data/teaser_spikes.json?v=2';
+  var SPIKE_URL = 'static/data/teaser_spikes.json?v=3';
   var CLIP_URL = 'static/data/teaser_clip.json?v=23';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
@@ -31,7 +31,7 @@
   var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 1.7, discrete: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'),
-      Object.assign({}, cloudOpts, { pivot: [0.02, -0.33, -0.22], zoom: 2.45 })),
+      Object.assign({}, cloudOpts, { pivot: [0.02, -0.27, -0.2], zoom: 2.2 })),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
   ];
   var panels = [
