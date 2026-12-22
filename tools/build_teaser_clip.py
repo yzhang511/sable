@@ -61,8 +61,6 @@ def surface(scenes, side):
         line = np.flatnonzero((b == row) & (a >= edge - 2))
         line = line[np.argsort(a[line])]
         lum[:, line[:10]] = np.median(lum[:, line[10:16]], axis=1)[:, None]
-    # Exclude the far paw, which is represented by the opposite camera.
-    lum[:, (b > 141) & (a < (129 if side else 111))] = 0
     along = (a - 43) * 0.0019
     # Limit low-confidence depths at occlusions using the profile envelope.
     width = np.interp(a, [43, 80, 115, 150, 185, 225, 243],
@@ -71,16 +69,77 @@ def surface(scenes, side):
     measured = (along - d) / np.sqrt(2)
     lateral = width + 0.15 * np.clip(measured - width, -0.045, 0.045)
     lateral *= 1 - face * (1 - taper)
-    # Narrow toward the wrists so both paws sit beneath the chest.
-    wrist = np.clip((b - 146) / 48, 0, 1)
-    lateral = lateral * (1 - wrist) + wrist * (0.063 + 0.00085 * (a - 145) - 0.12 * d)
     forward = along * 0.85 + 0.17 * lateral
     traj = np.empty((*d.shape, 3))
     traj[..., 0] = lateral * (1 if side else -1)
     traj[..., 1] = (130 - b) * 0.0019
     traj[..., 2] = 0.173 - forward
-    keep = lum.max(axis=0) > 0
-    return traj[:, keep] * 3.5, lum[:, keep], np.full(keep.sum(), side, dtype=np.uint8)
+    # Use one fixed spatial sample so points never sparkle between frames.
+    rng = np.random.default_rng(42 + side)
+    keep = (lum.max(axis=0) > 0) & (b < 139) & (rng.random(len(a)) < 0.079)
+    # Trim the fixation bar and the straight rear edge of the image crop.
+    keep &= (b > np.interp(a, [75, 98, 120, 155, 215, 243], [49, 36, 34, 60, 65, 85]))
+    keep &= a < np.interp(b, [70, 95, 140], [216, 240, 227])
+    # Preserve the eye as negative space when removing camera intensity.
+    keep &= ((a - 115) / 12) ** 2 + ((b - 61) / 10) ** 2 > 1
+    profile = traj[:, keep] * 3.5
+    body = fit_body(side)
+    cloud = np.concatenate([profile, body], axis=1)
+    return cloud, np.full(cloud.shape[:2], 255, dtype=np.uint8), np.full(cloud.shape[1], side, dtype=np.uint8)
+
+
+def shell(n):
+    """Evenly sampled unit sphere, with persistent indices for interpolation."""
+    i = np.arange(n)
+    y = 1 - (2 * i + 1) / n
+    r = np.sqrt(1 - y * y)
+    phi = i * np.pi * (3 - np.sqrt(5))
+    return np.stack([r * np.cos(phi), y, r * np.sin(phi)], axis=1)
+
+
+def fit_body(side):
+    """Approximate occluded volume from the outline and near-paw landmarks."""
+    # Palm centers measured in each 320px camera frame, in RUN order.
+    palms = [
+        [(115,166), (113,166), (124,168), (129,173), (130,174),
+         (129,182), (129,187), (128,188), (126,190), (125,191)],
+        [(131,251), (131,251), (124,251), (132,249), (137,241),
+         (140,234), (145,236), (147,240), (151,242), (150,248)],
+    ]
+    sign = 1 if side else -1
+    chest = shell(2100) * [0.395, 0.31, 0.422] + [0, 0.038, -0.22]
+    chest = chest[(chest[:, 0] * sign > 0) & (chest[:, 1] < 0.03)]
+    # Close the crown beneath the occluding head plate.
+    crown = shell(600) * [0.295, 0.22, 0.30] + [0, 0.391, 0.19]
+    crown = crown[(crown[:, 0] * sign > 0) & (crown[:, 1] > 0.41)]
+    # Bridge the sparsely sampled midline of the muzzle.
+    muzzle = shell(800) * [0.20, 0.205, 0.225] + [0, 0.245, 0.364]
+    muzzle = muzzle[(muzzle[:, 0] * sign > 0) & (muzzle[:, 2] > 0.415)]
+    frames = []
+    for col, row in palms[side]:
+        u, v = ((295 - col) * 1.06 + 43, (row - 98) * 0.9 + 89) if side else (col, row)
+        palm = np.array([sign * 0.254, (130 - v) * 0.00665, 0.60 - (u - 43) * 0.00565])
+        shoulder = np.array([sign * 0.292, -0.062, -0.24])
+        axis = palm - shoulder
+        length = np.linalg.norm(axis)
+        axis /= length
+        across = np.cross(axis, [0, 0, 1])
+        across /= np.linalg.norm(across)
+        basis = np.stack([across, np.cross(axis, across), axis])
+        arm = shell(245)
+        radius = 0.117 - 0.042 * arm[:, 2:3]
+        arm[:, :2] *= radius
+        arm[:, 2] *= length / 2 + 0.035
+        arm = arm @ basis + (shoulder + palm) / 2
+        hand = shell(74) * [0.077, 0.048, 0.071] + palm
+        toes = []
+        for j in range(-1, 3):
+            offset = j - 0.5
+            toe = shell(15) * [0.013, 0.039, 0.016]
+            toe[:, 2] -= toe[:, 1] * 0.7
+            toes.append(toe + palm + [offset * 0.035, -0.048, 0.058 - abs(offset) * 0.009])
+        frames.append(np.vstack([chest, crown, muzzle, arm, hand, *toes]))
+    return np.array(frames)
 
 
 def build(out_dir: Path) -> dict:
@@ -111,7 +170,7 @@ def build(out_dir: Path) -> dict:
     data_dir = out_dir / 'data'
     (data_dir / 'teaser_clip.bin').write_bytes(bytes(blob))
     entry = {
-        'session': 'teaser-clip', 'version': 4,
+        'session': 'teaser-clip', 'version': 5,
         'source_session': SESSION,
         'label': 'Mouse A',
         'file': 'static/data/teaser_clip.bin',

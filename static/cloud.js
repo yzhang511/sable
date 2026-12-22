@@ -75,6 +75,7 @@
     // soft: gentler tone curve, depth fog and eye-dome lighting (edge shading from the depth
     // buffer), which makes the shape of a point cloud far easier to read
     this.soft = !!opts.soft;
+    this.discrete = !!opts.discrete;
     this.data = null;
     this.frameIdx = 0;
     this.tween = 1;
@@ -230,7 +231,7 @@
     pix.fill(0);
     zbuf.fill(1e9);
     var cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
-    var D = 3.4, f = Math.min(w, h) * 1.05 * this.zoom, ox = w / 2, oy = h / 2;
+    var D = this.discrete ? 5.4 : 3.4, f = Math.min(w, h) * 1.05 * this.zoom, ox = w / 2, oy = h / 2;
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
     var byCam = this.colorMode === 'camera';
     // little-endian RGBA packed as ABGR
@@ -265,10 +266,15 @@
       var d = D - z2;
       if (d < 0.3) continue;
       var px = ox + f * x1 / d, py = oy - f * y2 / d;
-      var s = Math.max(1, Math.round(spacing / d));
+      var s = this.discrete ? Math.max(1, Math.round(dpr)) : Math.max(1, Math.round(spacing / d));
       var x0 = Math.round(px - s / 2), y0 = Math.round(py - s / 2);
       if (x0 < 0 || y0 < 0 || x0 + s > w || y0 + s > h) continue;
       var col = view[i] ? lut1[l] : lut0[l];
+      if (this.discrete) {
+        // Monochrome depth cue, independent of the source image exposure.
+        var gray = Math.max(78, Math.min(255, Math.round(175 + 179 * z2)));
+        col = (255 << 24) | gray * 0x010101;
+      }
       for (var yy = 0; yy < s; yy++) {
         var row = (y0 + yy) * w + x0;
         for (var xx = 0; xx < s; xx++) {
