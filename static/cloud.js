@@ -128,6 +128,18 @@
     this._kick();
   };
 
+  /* setBlend: show a continuous mix of frames a and b (u in [0, 1]), for clock-driven playback. */
+  View.prototype.setBlend = function (a, b, u) {
+    if (!this.data) return;
+    var fa = this.data.frames[a].xyz, fb = this.data.frames[b].xyz, s = this.data.meta.scale, cur = this.cur;
+    for (var i = 0; i < cur.length; i++) cur[i] = (fa[i] + (fb[i] - fa[i]) * u) * s;
+    this.frameIdx = u < 0.5 ? a : b;
+    this.lum = this.data.frames[this.frameIdx].lum;
+    this.tween = 1;
+    this.dirty = true;
+    this._kick();
+  };
+
   View.prototype.set = function (key, value) { this[key] = value; this.dirty = true; this._kick(); };
 
   View.prototype.resetView = function () {

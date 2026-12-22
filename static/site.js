@@ -68,7 +68,6 @@
 
   /* ---------- reconstructions (real data) ---------- */
   var Cloud = window.SableCloud;
-  var teaser = new Cloud.View($('teaser-cloud'), { spin: true, yaw: 0.45, pitch: 0.14, zoom: 1.3 });
   var recon = new Cloud.View($('recon-cloud'), { showCams: true, yaw: 0.45, pitch: 0.14, zoom: 1.0 });
   var manifest = null, sessions = [], cur = 0, frame = 0, playing = false, lastStep = 0;
 
@@ -99,29 +98,13 @@
   }).then(function (data) {
     sessions[0] = data;
     preload(data.meta);
-    teaser.setSession(data, 0);
     recon.setSession(data, 0);
-    showInputs('teaser', data.meta, 0);
     showInputs('recon', data.meta, 0);
-    setStatus('teaser-status'); setStatus('recon-status');
-    startTeaserCycle(data);
+    setStatus('recon-status');
   }).catch(function (err) {
     console.error(err);
-    setStatus('teaser-status', 'Could not load the reconstruction (serve the page over http).');
     setStatus('recon-status', 'Could not load the reconstruction.');
   });
-
-  // teaser: step through the moments of mouse A every few seconds, tweening the cloud
-  function startTeaserCycle(data) {
-    if (reduced.matches) return;
-    var k = 0;
-    setInterval(function () {
-      if (document.hidden || !teaser.visible) return;
-      k = (k + 1) % data.frames.length;
-      teaser.setFrame(k);
-      showInputs('teaser', data.meta, k);
-    }, 3200);
-  }
 
   function selectMouse(i) {
     cur = i;
