@@ -2,9 +2,10 @@
  * cameras in front of it. Behind the sable hang the two 2D images those cameras see, each drawn
  * as the cloud projected through that camera.
  *
- * The animal is built procedurally from ellipsoids (head, cheek fluff, snout, ears, body, legs),
- * each sampled as surface points with a tone (white fur or purple fur) and a normal; points hidden
- * inside another part are dropped. Each frame the cloud is rotated, depth-sorted and splatted.
+ * The sable is one smooth implicit surface (a soft union of ellipsoids: round head, short muzzle,
+ * small round ears, upright body, paws held at the chest, bushy curled tail). Candidate points
+ * are projected onto that surface and thinned to an even spacing, so the dots read as a clean
+ * scan rather than overlapping blobs. Eyes and nose are small dense dot patches on the face.
  */
 (function () {
   'use strict';
@@ -14,89 +15,150 @@
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   // deterministic random numbers so the cloud looks the same on every load
-  var seed = 7;
+  var seed = 11;
   function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
 
-  // two tones only: white fur and purple fur (plus a deeper purple for eyes and nose)
-  var WHITE = [244, 241, 255], LAV = [185, 166, 255], DEEP = [124, 98, 236];
+  // two tones only: white fur and purple fur (plus a deeper purple for eyes, nose and paws)
+  var WHITE = [246, 243, 255], LAV = [158, 130, 255], DEEP = [112, 80, 232];
 
-  var parts = [
-    { tag: 'body', c: [0, -0.08, -0.2], r: [0.42, 0.5, 0.56], col: function (p) {
-      return p[2] > 0.1 && Math.abs(p[0]) < 0.22 && p[1] > -0.3 ? WHITE : LAV;
-    } },
-    { tag: 'hip', c: [0, -0.32, -0.62], r: [0.38, 0.36, 0.32], col: function () { return LAV; } },
-    { tag: 'head', c: [0, 0.55, 0.12], r: [0.4, 0.35, 0.36], col: function (p) {
-      return Math.abs(p[0]) > 0.3 || p[2] < -0.05 ? LAV : WHITE;
-    } },
-    { tag: 'cheek', c: [-0.25, 0.43, 0.14], r: [0.25, 0.22, 0.26], col: function () { return WHITE; } },
-    { tag: 'cheek', c: [0.25, 0.43, 0.14], r: [0.25, 0.22, 0.26], col: function () { return WHITE; } },
-    { tag: 'snout', c: [0, 0.42, 0.45], r: [0.15, 0.115, 0.19], col: function () { return WHITE; } },
-    { tag: 'ear', c: [-0.29, 0.9, 0.02], r: [0.13, 0.2, 0.05], rz: 0.3, taper: 0.55, col: earCol },
-    { tag: 'ear', c: [0.29, 0.9, 0.02], r: [0.13, 0.2, 0.05], rz: -0.3, taper: 0.55, col: earCol },
-    { tag: 'legL', c: [-0.2, -0.32, 0.3], r: [0.12, 0.26, 0.13], rx: -0.9, col: legCol },
-    { tag: 'legR', c: [0.2, -0.62, 0.14], r: [0.12, 0.28, 0.13], col: legCol },
-    { tag: 'pawL', c: [-0.21, -0.2, 0.52], r: [0.13, 0.09, 0.12], col: legCol },
-    { tag: 'pawR', c: [0.2, -0.9, 0.24], r: [0.13, 0.07, 0.14], col: legCol },
-    { tag: 'hindL', c: [-0.32, -0.66, -0.56], r: [0.13, 0.22, 0.15], col: legCol },
-    { tag: 'hindR', c: [0.32, -0.66, -0.56], r: [0.13, 0.22, 0.15], col: legCol },
-    { tag: 'eye', c: [-0.165, 0.6, 0.45], r: [0.058, 0.064, 0.036], n: 46, col: function () { return DEEP; } },
-    { tag: 'eye', c: [0.165, 0.6, 0.45], r: [0.058, 0.064, 0.036], n: 46, col: function () { return DEEP; } },
-    { tag: 'nose', c: [0, 0.462, 0.625], r: [0.05, 0.036, 0.034], n: 34, col: function () { return DEEP; } }
-  ];
-  function earCol(p, local) { return local[2] > 0.2 && Math.abs(local[0]) < 0.6 && local[1] < 0.75 ? LAV : WHITE; }
-  function legCol() { return DEEP; }
-
-  function rotZ(v, a) { var c = Math.cos(a), s = Math.sin(a); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]]; }
-  function rotX(v, a) { var c = Math.cos(a), s = Math.sin(a); return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]; }
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
-  function norm(a) { var l = Math.hypot(a[0], a[1], a[2]); return [a[0] / l, a[1] / l, a[2] / l]; }
+  function norm(a) { var l = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
   function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
-  function inside(part, p, slack) {
-    var d = sub(p, part.c);
-    if (part.rz) d = rotZ(d, -part.rz);
-    if (part.rx) d = rotX(d, -part.rx);
-    var q = (d[0] / part.r[0]) * (d[0] / part.r[0]) + (d[1] / part.r[1]) * (d[1] / part.r[1]) + (d[2] / part.r[2]) * (d[2] / part.r[2]);
-    return q < slack;
+  function rotX(v, a) { var c = Math.cos(a), s = Math.sin(a); return [v[0], v[1] * c - v[2] * s, v[1] * s + v[2] * c]; }
+  function rotZ(v, a) { var c = Math.cos(a), s = Math.sin(a); return [v[0] * c - v[1] * s, v[0] * s + v[1] * c, v[2]]; }
+
+  // primitives: center c, radii r, optional tilt rx / rz, blend radius k, group g
+  var prims = [
+    { g: 'head', c: [0, 0.58, 0.02], r: [0.38, 0.32, 0.33], k: 0 },
+    { g: 'head', c: [0, 0.47, 0.27], r: [0.16, 0.12, 0.17], k: 0.12 },          // muzzle
+    { g: 'head', c: [-0.19, 0.46, 0.14], r: [0.19, 0.15, 0.17], k: 0.08 },       // cheek fluff
+    { g: 'head', c: [0.19, 0.46, 0.14], r: [0.19, 0.15, 0.17], k: 0.08 },
+    { g: 'head', c: [-0.29, 0.86, -0.04], r: [0.12, 0.11, 0.06], rz: 0.4, k: 0.04 },  // ears
+    { g: 'head', c: [0.29, 0.86, -0.04], r: [0.12, 0.11, 0.06], rz: -0.4, k: 0.04 },
+    { g: 'body', c: [0, 0.22, -0.04], r: [0.24, 0.2, 0.22], k: 0.12 },            // neck
+    { g: 'body', c: [0, -0.1, -0.06], r: [0.34, 0.34, 0.32], k: 0.14 },          // chest
+    { g: 'body', c: [0, -0.42, -0.04], r: [0.41, 0.27, 0.36], k: 0.14 },        // haunches
+    { g: 'arm', c: [-0.13, -0.01, 0.24], r: [0.08, 0.15, 0.085], rx: -0.6, k: 0.05 },
+    { g: 'arm', c: [0.13, -0.01, 0.24], r: [0.08, 0.15, 0.085], rx: -0.6, k: 0.05 },
+    { g: 'paw', c: [-0.11, 0.1, 0.38], r: [0.1, 0.075, 0.085], k: 0.03 },
+    { g: 'paw', c: [0.11, 0.1, 0.38], r: [0.1, 0.075, 0.085], k: 0.03 },
+    { g: 'foot', c: [-0.2, -0.66, 0.26], r: [0.1, 0.06, 0.15], k: 0.05 },
+    { g: 'foot', c: [0.2, -0.66, 0.26], r: [0.1, 0.06, 0.15], k: 0.05 }
+  ];
+  // bushy tail curling from behind around the right side to the front
+  for (var ti = 0; ti <= 6; ti++) {
+    var a = -2.2 + ti * 0.5, rad = 0.12 + 0.035 * Math.sin(ti / 6 * Math.PI);
+    prims.push({ g: 'tail', c: [0.5 * Math.cos(a) + 0.04, -0.6 + 0.025 * ti, 0.42 * Math.sin(a) + 0.02], r: [rad, rad * 0.9, rad], k: 0.06 });
   }
 
-  // sparse surface sampling; drop points buried inside another part
-  var pts = [];
-  var DENSITY = 260;  // points per unit^2 of surface
-  function area(r) { var a = r[0], b = r[1], c = r[2], k = 1.6075; return 4 * Math.PI * Math.pow((Math.pow(a * b, k) + Math.pow(a * c, k) + Math.pow(b * c, k)) / 3, 1 / k); }
-  parts.forEach(function (part, pi) {
-    var small = part.tag === 'eye' || part.tag === 'nose';
-    var count = small ? part.n : Math.round(area(part.r) * DENSITY * (part.taper ? 1.4 : 1));
-    for (var i = 0; i < count; i++) {
-      var y = 1 - 2 * (i + 0.5) / count, ring = Math.sqrt(1 - y * y), th = i * 2.399963 + rand() * 0.5;
-      var fluff = small ? 1 : 1 + (rand() - 0.5) * 0.1;
-      var local = [Math.cos(th) * ring, y, Math.sin(th) * ring];
-      if (part.taper && y > 0) { local[0] *= 1 - part.taper * y; local[2] *= 1 - part.taper * 0.5 * y; }
-      var d = [local[0] * part.r[0] * fluff, local[1] * part.r[1] * fluff, local[2] * part.r[2] * fluff];
-      var nrm = [local[0] / part.r[0], local[1] / part.r[1], local[2] / part.r[2]];
-      if (part.rx) { d = rotX(d, part.rx); nrm = rotX(nrm, part.rx); }
-      if (part.rz) { d = rotZ(d, part.rz); nrm = rotZ(nrm, part.rz); }
-      var p = [part.c[0] + d[0], part.c[1] + d[1], part.c[2] + d[2]];
-      var buried = false;
-      if (!small) {
-        for (var k = 0; k < parts.length && !buried; k++) {
-          if (k !== pi && parts[k].tag !== 'eye' && parts[k].tag !== 'nose' && inside(parts[k], p, 0.9)) buried = true;
-        }
+  function ellip(pr, p) {
+    var d = sub(p, pr.c);
+    if (pr.rz) d = rotZ(d, -pr.rz);
+    if (pr.rx) d = rotX(d, -pr.rx);
+    var q0 = Math.hypot(d[0] / pr.r[0], d[1] / pr.r[1], d[2] / pr.r[2]);
+    var q1 = Math.hypot(d[0] / (pr.r[0] * pr.r[0]), d[1] / (pr.r[1] * pr.r[1]), d[2] / (pr.r[2] * pr.r[2]));
+    return q0 * (q0 - 1) / (q1 || 1e-6);
+  }
+  function smin(a, b, k) { if (k <= 0) return Math.min(a, b); var h = Math.max(k - Math.abs(a - b), 0) / k; return Math.min(a, b) - h * h * k * 0.25; }
+  function field(p) {
+    var f = 1e9, best = 0, bd = 1e9;
+    for (var i = 0; i < prims.length; i++) {
+      var d = ellip(prims[i], p);
+      f = i ? smin(f, d, prims[i].k) : d;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return [f, best];
+  }
+  function grad(p) {
+    var e = 0.003;
+    return norm([field([p[0] + e, p[1], p[2]])[0] - field([p[0] - e, p[1], p[2]])[0],
+                 field([p[0], p[1] + e, p[2]])[0] - field([p[0], p[1] - e, p[2]])[0],
+                 field([p[0], p[1], p[2] + e])[0] - field([p[0], p[1], p[2] - e])[0]]);
+  }
+
+  // fur tone by position on the body
+  function tone(p, g) {
+    if (g === 'paw') return WHITE;
+    if (g === 'foot') return DEEP;
+    if (g === 'tail') return LAV;
+    if (g === 'head') {
+      var ear = p[1] > 0.8;
+      if (ear) return p[2] > -0.02 && Math.abs(p[0]) < 0.31 ? LAV : WHITE;  // pale rims
+      return p[2] > 0.12 && p[1] < 0.7 ? WHITE : LAV;  // pale face, cheeks and muzzle
+    }
+    if (g === 'body') return p[2] > 0.08 && Math.abs(p[0]) < 0.17 && p[1] > -0.05 ? WHITE : LAV;  // throat bib
+    return LAV;
+  }
+
+  // candidates: sample each primitive's surface, project onto the blended surface
+  var cand = [];
+  prims.forEach(function (pr) {
+    var n = Math.round(900 * (pr.r[0] * pr.r[1] + pr.r[1] * pr.r[2] + pr.r[0] * pr.r[2]) * 4) + 20;
+    for (var i = 0; i < n; i++) {
+      var u = rand() * 2 - 1, th = rand() * 6.2832, s = Math.sqrt(1 - u * u);
+      var d = [Math.cos(th) * s * pr.r[0], u * pr.r[1], Math.sin(th) * s * pr.r[2]];
+      if (pr.rx) d = rotX(d, pr.rx);
+      if (pr.rz) d = rotZ(d, pr.rz);
+      var p = [pr.c[0] + d[0], pr.c[1] + d[1], pr.c[2] + d[2]];
+      for (var it = 0; it < 6; it++) {
+        var fv = field(p)[0], gv = grad(p);
+        p = [p[0] - gv[0] * fv, p[1] - gv[1] * fv, p[2] - gv[2] * fv];
       }
-      if (buried) continue;
-      pts.push({ p: p, n: norm(nrm), col: part.col(p, local), tag: part.tag, small: small });
+      if (Math.abs(field(p)[0]) < 0.004) cand.push(p);
     }
   });
-  // eye highlights
-  [[-0.145, 0.63, 0.5], [0.185, 0.63, 0.5]].forEach(function (p) {
-    pts.push({ p: p, n: [0, 0, 1], col: [255, 255, 255], tag: 'eye', small: true, glint: true });
+  // even spacing: greedy thinning on a hash grid
+  var SPACING = 0.036, cell = {}, pts = [];
+  function key(p) { return Math.floor(p[0] / SPACING) + ',' + Math.floor(p[1] / SPACING) + ',' + Math.floor(p[2] / SPACING); }
+  cand.forEach(function (p) {
+    var gx = Math.floor(p[0] / SPACING), gy = Math.floor(p[1] / SPACING), gz = Math.floor(p[2] / SPACING);
+    for (var x = -1; x <= 1; x++) for (var y = -1; y <= 1; y++) for (var z = -1; z <= 1; z++) {
+      var list = cell[(gx + x) + ',' + (gy + y) + ',' + (gz + z)];
+      if (list) for (var m = 0; m < list.length; m++) {
+        var o = list[m];
+        if ((o[0] - p[0]) * (o[0] - p[0]) + (o[1] - p[1]) * (o[1] - p[1]) + (o[2] - p[2]) * (o[2] - p[2]) < SPACING * SPACING) return;
+      }
+    }
+    (cell[key(p)] = cell[key(p)] || []).push(p);
+    var g = prims[field(p)[1]].g;
+    pts.push({ p: p, n: grad(p), col: tone(p, g), tag: g === 'head' ? 'head' : g, small: false });
   });
 
-  // posed point (blinking eyes, bobbing raised paw)
-  function pose(q, blink, lift) {
+  // eyes and nose: dense dot patches laid on the face, found by marching rays from the front
+  function onFace(x, y) {
+    var p = [x, y, 1];
+    for (var i = 0; i < 80; i++) { var fv = field(p)[0]; if (fv < 0.001) break; p[2] -= Math.max(fv, 0.004); }
+    return p;
+  }
+  function patch(cx, cy, rx, ry, n, col, tag) {
+    var c = onFace(cx, cy), nrm = grad(c);
+    var right = norm(cross([0, 1, 0], nrm)), up = cross(nrm, right);
+    for (var i = 0; i < n; i++) {
+      var rr = Math.sqrt((i + 0.5) / n), th = i * 2.399963;
+      var u = Math.cos(th) * rr * rx, v = Math.sin(th) * rr * ry;
+      var p = [c[0] + right[0] * u + up[0] * v + nrm[0] * 0.012, c[1] + right[1] * u + up[1] * v + nrm[1] * 0.012,
+               c[2] + right[2] * u + up[2] * v + nrm[2] * 0.012];
+      pts.push({ p: p, n: nrm, col: col, tag: tag, small: true, cy: c[1] });
+    }
+    return [c, nrm];
+  }
+  [-0.14, 0.14].forEach(function (ex) {
+    var e = patch(ex, 0.6, 0.05, 0.056, 32, DEEP, 'eye');
+    pts.push({ p: [e[0][0] - 0.012 + e[1][0] * 0.05, e[0][1] + 0.018, e[0][2] + e[1][2] * 0.05], n: e[1], col: [255, 255, 255], tag: 'eye', small: true, glint: true, cy: e[0][1] });
+  });
+  patch(0, 0.5, 0.048, 0.032, 18, DEEP, 'nose');
+
+  // posed point: blinking eyes, a gentle head tilt, and breathing
+  var tilt = 0, breath = 0, LIGHT = norm([-0.4, 0.6, 0.7]);
+  function pose(q, blink) {
     var p = q.p;
-    if (q.tag === 'eye' && !q.glint) return [p[0], 0.6 + (p[1] - 0.6) * blink, p[2]];
-    if (q.tag === 'legL' || q.tag === 'pawL') return [p[0], p[1] + lift, p[2] + lift * 0.5];
+    if (q.tag === 'eye' && !q.glint) p = [p[0], q.cy + (p[1] - q.cy) * blink, p[2]];
+    if (q.tag === 'head' || q.tag === 'eye' || q.tag === 'nose') {
+      var d = rotZ([p[0], p[1] - 0.3, p[2]], tilt);
+      return [d[0], d[1] + 0.3, d[2]];
+    }
+    if (q.tag === 'body') return [p[0] * (1 + breath), p[1], p[2] * (1 + breath)];
     return p;
   }
 
@@ -150,9 +212,10 @@
     ctx.clearRect(0, 0, w, h);
     var yaw = 0.18 * Math.sin(t * 0.45), pitch = 0.16;
     var cy = Math.cos(yaw), sy = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
-    var D = 6.2, f = h * 1.95, ox = w / 2, oy = h * 0.47;
+    var D = 6.2, f = h * 2.4, ox = w / 2, oy = h * 0.52;
     var blink = (t % 4.2) > 4.02 ? 0.15 : 1;
-    var lift = 0.06 * Math.sin(t * 2.2);
+    tilt = reduced.matches ? 0.08 : 0.1 * Math.sin(t * 0.8);  // curious head tilt
+    breath = 0.012 * Math.sin(t * 2.4);
     var unit = h / (150 * dpr);
     function proj(p) {
       var x1 = p[0] * cy + p[2] * sy, z1 = -p[0] * sy + p[2] * cy;
@@ -174,10 +237,11 @@
 
     var buf = [];
     for (var i = 0; i < pts.length; i++) {
-      var q = pts[i], p = pose(q, blink, lift), pr = proj(p);
+      var q = pts[i], p = pose(q, blink), pr = proj(p);
       // back-face test against the viewer: points on the far side are drawn faint
       var nz = -q.n[0] * sy * cp + q.n[1] * sp + q.n[2] * cy * cp;
-      buf.push([pr[2], pr[0], pr[1], q.col, q.small || nz > -0.1 ? 0.95 : 0.28, q.small ? 1.05 : 0.8]);
+      var sh = q.small ? 1 : 0.72 + 0.28 * Math.max(0, dot(q.n, LIGHT));
+      buf.push([pr[2], pr[0], pr[1], [q.col[0] * sh, q.col[1] * sh, q.col[2] * sh], q.small || nz > -0.05 ? 0.95 : 0.1, q.small ? 0.85 : 0.72]);
       // the same point as seen by each camera, if it faces that camera
       for (var k = 0; k < 2; k++) {
         var cam = cams[k];
@@ -190,7 +254,7 @@
     buf.sort(function (a, b) { return b[0] - a[0]; });
     for (var j = 0; j < buf.length; j++) {
       var e = buf[j], c = e[3];
-      ctx.fillStyle = 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + e[4] + ')';
+      ctx.fillStyle = 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + e[4] + ')';
       ctx.beginPath(); ctx.arc(e[1], e[2], e[5] * dpr * unit * (D / e[0]), 0, 6.283); ctx.fill();
     }
 
