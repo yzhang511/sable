@@ -5,9 +5,10 @@
  *   SABLE's 3D point cloud plays the matching behavior.
  * - Encode: the same 3D behavior plays and the predicted firing rates scroll in as a heat map.
  * The clouds are the real SABLE reconstructions of held-out mouse A (static/data, via
- * SableCloud), blended continuously between its saved moments; they are not interactive. The
- * neural activity is ILLUSTRATIVE: 64 simulated neurons whose firing follows the motion of
- * body regions of that same cloud, so spikes and movement stay coupled.
+ * SableCloud), looping on their own clock and not matched to the trials shown; they are not
+ * interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
+ * rates of 64 neurons over 12 held-out test trials of the same session, exported by
+ * tools/build_teaser_neural.py.
  */
 (function () {
   'use strict';
@@ -22,9 +23,8 @@
   var WINDOW = 4;         // s of activity visible in the raster
   var FLASH = 0.25;       // s a spike stays lit after the playhead
   var FADE_FRAC = 0.3;    // leftmost fraction of the raster that fades out
-  var N_NEURONS = 64, N_REGIONS = 4, DT = 0.002;
+  var NEURAL_URL = 'static/data/neural_4b00df29.json?v=2';
   var COL = { bg: '#07080b', ink: '#d6d9e2', head: '#ececf1', heat: [240, 163, 94] };
-  var REGION_COL = ['#b9a6ff', '#f6a862', '#4E86E0', '#7fc8a9'];
 
   var cloudOpts = { interactive: false, spin: false, yaw: 0.45, pitch: 0.14, zoom: 1.6 };
   var views = [
@@ -36,95 +36,37 @@
     { cv: document.getElementById('loop-rates'), kind: 'rates', W: 0, H: 0 }
   ];
   panels.forEach(function (p) { p.ctx = p.cv.getContext('2d'); });
-  var data = null, nF = 0, D = 0, neurons = [], energy = null;
-  var playing = !reduce, clock = WINDOW;
+  var data = null, nF = 0, D = 0, nBins = 0, fps = 60, trialSec = 1, neurons = [];
+  var playing = !reduce, clock = WINDOW, cloudClock = 0;
 
-  /* ---------- seeded randomness so the simulation is identical on every load ---------- */
-  var seed = 7;
+  /* ---------- real neural activity (static/data/neural_<session>.json) ---------- */
+  var seed = 7;   // seeded jitter, so the raster is identical on every load
   function rand() { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }
-
-  /* ---------- simulated neurons, driven by region motion of the real cloud ---------- */
-  function buildNeurons() {
-    var n = data.n, f0 = data.frames[0], s = data.meta.scale, vis = [];
-    for (var i = 0; i < n; i++) if (f0.lum[i] >= 16) vis.push(i);
-    // farthest-point anchors split the visible mouse into regions
-    var anchors = [vis[Math.floor(vis.length / 2)]];
-    while (anchors.length < N_REGIONS) {
-      var best = -1, bestD = -1;
-      for (var v = 0; v < vis.length; v += 7) {
-        var p = vis[v], dmin = 1e9;
-        for (var a = 0; a < anchors.length; a++) {
-          var q = anchors[a], dx = f0.xyz[3 * p] - f0.xyz[3 * q], dy = f0.xyz[3 * p + 1] - f0.xyz[3 * q + 1], dz = f0.xyz[3 * p + 2] - f0.xyz[3 * q + 2];
-          dmin = Math.min(dmin, dx * dx + dy * dy + dz * dz);
-        }
-        if (dmin > bestD) { bestD = dmin; best = p; }
-      }
-      anchors.push(best);
-    }
-    var region = new Int8Array(vis.length);
-    vis.forEach(function (p, k) {
-      var bi = 0, bd = 1e18;
-      anchors.forEach(function (q, a) {
-        var dx = f0.xyz[3 * p] - f0.xyz[3 * q], dy = f0.xyz[3 * p + 1] - f0.xyz[3 * q + 1], dz = f0.xyz[3 * p + 2] - f0.xyz[3 * q + 2], d = dx * dx + dy * dy + dz * dz;
-        if (d < bd) { bd = d; bi = a; }
-      });
-      region[k] = bi;
-    });
-    // energy[r][k]: how far region r moves (relative to the whole cloud) from moment k to k+1
-    energy = [];
-    for (var r = 0; r < N_REGIONS; r++) energy.push(new Float32Array(nF));
-    for (var k = 0; k < nF; k++) {
-      var A = data.frames[k].xyz, B = data.frames[(k + 1) % nF].xyz, g = [0, 0, 0];
-      vis.forEach(function (p) { for (var c = 0; c < 3; c++) g[c] += B[3 * p + c] - A[3 * p + c]; });
-      g = g.map(function (x) { return x / vis.length; });
-      var sum = new Float64Array(N_REGIONS), cnt = new Float64Array(N_REGIONS);
-      vis.forEach(function (p, j) {
-        var dx = B[3 * p] - A[3 * p] - g[0], dy = B[3 * p + 1] - A[3 * p + 1] - g[1], dz = B[3 * p + 2] - A[3 * p + 2] - g[2];
-        sum[region[j]] += Math.sqrt(dx * dx + dy * dy + dz * dz) * s; cnt[region[j]]++;
-      });
-      for (r = 0; r < N_REGIONS; r++) energy[r][k] = cnt[r] ? sum[r] / cnt[r] : 0;
-    }
-    // keep what is specific to each region: subtract the across-region mean, at half weight
-    for (k = 0; k < nF; k++) {
-      var mean = 0;
-      for (r = 0; r < N_REGIONS; r++) mean += energy[r][k] / N_REGIONS;
-      for (r = 0; r < N_REGIONS; r++) energy[r][k] -= 0.5 * mean;
-    }
-    energy.forEach(function (e) {   // each region's motion scaled to [0.05, 1] so every region bursts
-      var lo = Math.min.apply(null, e), hi = Math.max.apply(null, e);
-      for (var k2 = 0; k2 < e.length; k2++) e[k2] = 0.05 + 0.95 * (hi > lo ? (e[k2] - lo) / (hi - lo) : 0.5);
-    });
-    // neurons: most tuned to one region (with a lag), some untuned; rows grouped by region
-    neurons = [];
-    for (var m = 0; m < N_NEURONS; m++) {
-      var tuned = rand() > 0.1;
-      neurons.push({
-        region: tuned ? Math.floor(rand() * N_REGIONS) : N_REGIONS,
-        base: tuned ? 0.3 + rand() * 1.5 : 2 + rand() * 6,
-        gain: tuned ? 45 + rand() * 60 : 0,
-        lag: rand() * 0.15,
-        sharp: 1 + rand() * 1.5
-      });
-    }
-    neurons.sort(function (a, b) { return a.region - b.region || b.gain - a.gain; });
-    neurons.forEach(function (nr) {
-      nr.spikes = []; nr.peak = 0;
-      for (var t = 0; t < D; t += DT) {
-        var r = rate(nr, t);
-        if (r > nr.peak) nr.peak = r;
-        if (rand() < r * DT) nr.spikes.push(t);
-      }
-      // heat scale: tuned neurons span base..peak, untuned ones stay a faint constant
-      nr.scale = Math.max(1, nr.peak - nr.base);
-    });
+  function b64(str) {
+    var bin = atob(str), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
   }
-  // speed profile inside a segment: derivative of smootherstep, peak-normalized
-  function speed(u) { return 16 * u * u * (1 - u) * (1 - u); }
+  function buildNeurons(clip) {
+    var n = clip.n_neurons, counts = b64(clip.counts), pred = b64(clip.pred);
+    nBins = counts.length / n; fps = clip.fps; trialSec = clip.trial_bins / fps; D = nBins / fps;
+    neurons = [];
+    for (var c = 0; c < n; c++) {
+      var nr = { spikes: [], pred: new Float32Array(nBins) };
+      for (var k = 0; k < nBins; k++) {
+        nr.pred[k] = pred[k * n + c] / 255;
+        // spikes are binned at 60 Hz: place each one at a random time inside its bin
+        for (var m = 0; m < counts[k * n + c]; m++) nr.spikes.push((k + rand()) / fps);
+      }
+      nr.spikes.sort(function (x, y) { return x - y; });
+      neurons.push(nr);
+    }
+  }
   function wrap(t) { return ((t % D) + D) % D; }
-  function rate(nr, t) {
-    if (nr.region >= N_REGIONS) return nr.base;
-    var tt = wrap(t - nr.lag), k = Math.floor(tt / SEG), u = tt / SEG - k;
-    return nr.base + nr.gain * Math.pow(energy[nr.region][k % nF] * speed(u), nr.sharp);
+  function predAt(nr, t) {
+    var x = wrap(t) * fps - 0.5, k = Math.floor(x), u = x - k;
+    var a = nr.pred[(k + nBins) % nBins], b = nr.pred[(k + 1) % nBins];
+    return a + (b - a) * u;
   }
   function smoother(u) { return u * u * u * (u * (u * 6 - 15) + 10); }
 
@@ -138,11 +80,14 @@
   function drawRaster(p, t) {
     var W = p.W, H = p.H;
     if (!W) return;
-    var ctx = p.ctx, t0 = t - WINDOW, pxs = W / WINDOW, strip = 4, x0 = strip + 3;
+    var ctx = p.ctx, t0 = t - WINDOW, pxs = W / WINDOW, x0 = 0;
     var fadeAt = function (x) { var u = x / (W * FADE_FRAC); return u >= 1 ? 1 : u * u; };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, W, H);
-    var rowH = H / N_NEURONS, tick = Math.max(1, rowH - 0.6);
+    var rowH = H / neurons.length, tick = Math.max(1, rowH - 0.6);
+    // trial boundaries: the clip joins separate 1-s test trials
+    ctx.fillStyle = 'rgba(255,255,255,0.07)';
+    for (var tb = Math.ceil(t0 / trialSec) * trialSec; tb < t; tb += trialSec) ctx.fillRect(Math.round((tb - t0) * pxs), 0, 1, H);
     var xOf = function (s) { return (s - t0) * pxs; };
     if (p.kind === 'spikes') {
       var lit = [];
@@ -172,19 +117,13 @@
       neurons.forEach(function (nr, c) {
         var y = c * rowH;
         for (var x = x0; x < W; x += step) {
-          var a = nr.region < N_REGIONS ? Math.pow(Math.min(1, (rate(nr, t0 + x / pxs) - nr.base) / nr.scale), 0.6) : 0.1;
+          var a = Math.max(0, Math.min(1, predAt(nr, t0 + x / pxs)));
           if (a < 0.04) continue;
           ctx.globalAlpha = a * fadeAt(x);
           ctx.fillRect(x, y, step + 0.5, Math.max(1, rowH - 0.4));
         }
       });
     }
-    ctx.globalAlpha = 1;
-    // region strip on the left: which body region each simulated neuron follows
-    neurons.forEach(function (nr, c) {
-      ctx.fillStyle = nr.region < N_REGIONS ? REGION_COL[nr.region] : '#3a3d48';
-      ctx.globalAlpha = 0.8; ctx.fillRect(0, c * rowH, strip, Math.max(1, rowH - 0.4));
-    });
     ctx.globalAlpha = 1;
     // playhead at the right edge
     var g = ctx.createLinearGradient(W - 28, 0, W, 0);
@@ -194,7 +133,8 @@
   }
   function drawAll(t) {
     panels.forEach(function (p) { size(p); drawRaster(p, t); });
-    var tt = wrap(t), k = Math.floor(tt / SEG) % nF, u = smoother(tt / SEG - Math.floor(tt / SEG));
+    // the cloud loops on its own clock; it is not matched to these trials
+    var Dc = nF * SEG, tt = cloudClock % Dc, k = Math.floor(tt / SEG) % nF, u = smoother(tt / SEG - Math.floor(tt / SEG));
     views.forEach(function (v) { v.setBlend(k, (k + 1) % nF, u); });
   }
 
@@ -212,6 +152,7 @@
     if (!playing || !visible || document.hidden) { last = null; return; }
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
     clock += dt; if (clock > D + WINDOW) clock -= D;
+    cloudClock = (cloudClock + dt) % (nF * SEG);
     drawAll(clock);
     kick();
   }
@@ -224,10 +165,15 @@
     new ResizeObserver(function () { if (data) drawAll(clock); }).observe(fig);
   }
 
-  Cloud.load().then(function (m) { return Cloud.loadSession(m.sessions[0]); }).then(function (d) {
-    data = d; nF = d.frames.length; D = nF * SEG;
+  var neuralP = fetch(NEURAL_URL).then(function (r) {
+    if (!r.ok) throw new Error('neural clip ' + r.status);
+    return r.json();
+  });
+  Promise.all([Cloud.load().then(function (m) { return Cloud.loadSession(m.sessions[0]); }), neuralP]).then(function (res) {
+    var d = res[0];
+    data = d; nF = d.frames.length;
     views.forEach(function (v) { v.setSession(d, 0); });
-    buildNeurons();
+    buildNeurons(res[1]);
     status.hidden = true;
     drawAll(clock);
     setPlaying(playing);
