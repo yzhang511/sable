@@ -19,7 +19,7 @@
   function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
 
   // Blue fur with a darker nose for contrast on white.
-  var SKY = [63, 198, 228], OCEAN = [0, 115, 186], DEEP = [5, 49, 85];
+  var SKY = [147, 210, 255], AZURE = [79, 151, 255], DEEP = [37, 74, 148];
 
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -74,16 +74,16 @@
                  field([p[0], p[1], p[2] + e])[0] - field([p[0], p[1], p[2] - e])[0]]);
   }
 
-  // fur tone: sky blue belly, chin, inner ears and feet; ocean blue back, head and tail
+  // fur tone: sky blue belly, chin, inner ears and feet; azure back, head and tail
   function tone(p, g, pi) {
     if (g === 'foot') return SKY;
-    if (g === 'tail') return OCEAN;
+    if (g === 'tail') return AZURE;
     if (g === 'ear') {
       var pr = prims[pi], d = rotZ(sub(p, pr.c), -pr.rz);
-      return d[2] > 0 && Math.hypot(d[0] / pr.r[0], d[1] / pr.r[1]) < 0.72 ? SKY : OCEAN;
+      return d[2] > 0 && Math.hypot(d[0] / pr.r[0], d[1] / pr.r[1]) < 0.72 ? SKY : AZURE;
     }
-    if (g === 'head') return p[1] < 0.06 || (p[2] > 0.5 && p[1] < 0.1) ? SKY : OCEAN;
-    return p[1] < -0.12 ? SKY : OCEAN;
+    if (g === 'head') return p[1] < 0.06 || (p[2] > 0.5 && p[1] < 0.1) ? SKY : AZURE;
+    return p[1] < -0.12 ? SKY : AZURE;
   }
 
   // candidates: sample each primitive's surface, project onto the blended surface
@@ -166,8 +166,8 @@
   // hanging behind the mouse on its own side
   var target = [0, 0.1, 0];
   var cams = [
-    { pos: [-1.2, 0.05, 1.25], col: '0,105,173', panel: [-1.2, 0.5, -1.3] },
-    { pos: [1.2, 0.05, 1.25], col: '0,155,193', panel: [1.2, 0.5, -1.3] }
+    { pos: [-1.2, 0.05, 1.25], col: '73,140,240', panel: [-1.2, 0.5, -1.3] },
+    { pos: [1.2, 0.05, 1.25], col: '92,176,250', panel: [1.2, 0.5, -1.3] }
   ];
   var PHW = 0.5, PHH = 0.42;  // panel half width / height
   cams.forEach(function (cam) {
