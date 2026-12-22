@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=6">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=10">
+  <link rel="stylesheet" href="static/style.css?v=11">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -68,7 +68,7 @@
       <div class="loop-row loop-decode">
         <div class="loop-row-head"><h3><b>Decode</b> 3D behavior from neural activity</h3><button type="button" class="loop-play" id="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
         <div class="loop-grid">
-          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>recorded spikes</small></div><div class="loop-stage loop-neural"><canvas id="loop-spikes" aria-hidden="true"></canvas></div></div>
+          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>recorded spikes</small></div><div class="loop-stage loop-neural"><canvas id="loop-spikes" aria-hidden="true"></canvas></div><div class="loop-legend" aria-label="Brain areas"></div></div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SABLE</span></div>
           <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>decoded</small></div><div class="loop-stage cloud-bg"><canvas id="loop-cloud-dec" role="img" aria-label="SABLE 3D point cloud of a head-fixed mouse, animated in step with the neural activity"></canvas><span class="stage-status" id="loop-status">Loading reconstruction…</span></div></div>
         </div>
@@ -78,7 +78,7 @@
         <div class="loop-grid">
           <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>SABLE point cloud</small></div><div class="loop-stage cloud-bg"><canvas id="loop-cloud-enc" role="img" aria-label="SABLE 3D point cloud of the same mouse, animated"></canvas></div></div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>SABLE</span></div>
-          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted firing rates</small></div><div class="loop-stage loop-neural"><canvas id="loop-rates" aria-hidden="true"></canvas></div></div>
+          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted firing rates</small></div><div class="loop-stage loop-neural"><canvas id="loop-rates" aria-hidden="true"></canvas></div><div class="loop-legend" aria-label="Brain areas"></div></div>
         </div>
       </div>
     </figure>
@@ -282,7 +282,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=7"></script>
 <script src="static/cloud.js?v=3"></script>
-<script src="static/teaser.js?v=6"></script>
+<script src="static/teaser.js?v=7"></script>
 <script src="static/site.js?v=3"></script>
 </body>
 </html>

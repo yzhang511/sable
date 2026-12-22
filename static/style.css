@@ -67,7 +67,7 @@ canvas.is-grabbing { cursor: grabbing; }
 .loop-play svg { width: 13px; height: 13px; fill: currentColor; }
 .loop-play .i-play, .loop.is-paused .loop-play .i-pause { display: none; }
 .loop.is-paused .loop-play .i-play { display: inline; }
-.loop-grid { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); align-items: end; gap: 10px; }
+.loop-grid { display: grid; grid-template-columns: minmax(0, 1fr) 72px minmax(0, 1fr); align-items: start; gap: 10px; }
 .loop-panel { min-width: 0; }
 .loop-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 2px 8px; font-size: 0.9rem; font-weight: 600; }
 .loop-head small { color: var(--muted); font-weight: 500; font-size: 0.76rem; text-align: right; }
@@ -81,6 +81,9 @@ canvas.is-grabbing { cursor: grabbing; }
 .loop-arrow .flow { fill: none; stroke: currentColor; stroke-width: 2; stroke-dasharray: 4 6; animation: loop-flow 0.8s linear infinite; }
 .loop.is-paused .loop-arrow .flow { animation-play-state: paused; }
 @keyframes loop-flow { to { stroke-dashoffset: -10; } }
+.loop-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 2px 0; min-height: 1.2em; font-size: 0.74rem; color: var(--muted); }
+.loop-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.loop-legend i { width: 8px; height: 8px; border-radius: 2px; }
 @media (max-width: 720px) {
   .loop-grid { grid-template-columns: 1fr; }
   .loop-stage { height: auto; aspect-ratio: 4 / 3; }

@@ -9,7 +9,7 @@
  * their own clock and not matched to the trials shown, while the view swings slowly between the
  * two cameras' sides; they are not interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
  * rates of 64 neurons over 12 held-out test trials of the same session, exported by
- * tools/build_teaser_neural.py.
+ * tools/build_teaser_neural.py. Rasters and rates are colored and grouped by brain area.
  */
 (function () {
   'use strict';
@@ -24,8 +24,11 @@
   var WINDOW = 4;         // s of activity visible in the raster
   var FLASH = 0.25;       // s a spike stays lit after the playhead
   var FADE_FRAC = 0.3;    // leftmost fraction of the raster that fades out
-  var NEURAL_URL = 'static/data/neural_4b00df29.json?v=2';
-  var COL = { bg: '#07080b', ink: '#d6d9e2', head: '#ececf1', heat: [240, 163, 94] };
+  var NEURAL_URL = 'static/data/neural_4b00df29.json?v=3';
+  var COL = { bg: '#07080b', head: '#ececf1' };
+  // one color per brain area, in the order of the clip's `areas`
+  var AREA_COL = ['#b9a6ff', '#f08bb4', '#5b9bf0', '#7fd3c4', '#e6c65a', '#f6a862'];
+  var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
   var CLIP_URL = 'static/data/teaser_clip.json?v=2';
   var ORBIT = 16;         // s for the view to swing from the right camera's side to the left's and back
@@ -40,7 +43,7 @@
     { cv: document.getElementById('loop-rates'), kind: 'rates', W: 0, H: 0 }
   ];
   panels.forEach(function (p) { p.ctx = p.cv.getContext('2d'); });
-  var data = null, nF = 0, D = 0, nBins = 0, fps = 60, trialSec = 1, neurons = [];
+  var data = null, nF = 0, D = 0, nBins = 0, fps = 60, trialSec = 1, neurons = [], areas = [];
   var playing = !reduce, clock = WINDOW, cloudClock = 0, orbitClock = 0;
 
   /* ---------- real neural activity (static/data/neural_<session>.json) ---------- */
@@ -54,9 +57,9 @@
   function buildNeurons(clip) {
     var n = clip.n_neurons, counts = b64(clip.counts), pred = b64(clip.pred);
     nBins = counts.length / n; fps = clip.fps; trialSec = clip.trial_bins / fps; D = nBins / fps;
-    neurons = [];
+    neurons = []; areas = clip.areas;
     for (var c = 0; c < n; c++) {
-      var nr = { spikes: [], pred: new Float32Array(nBins) };
+      var nr = { spikes: [], pred: new Float32Array(nBins), area: clip.area[c], col: AREA_COL[clip.area[c] % AREA_COL.length] };
       for (var k = 0; k < nBins; k++) {
         nr.pred[k] = pred[k * n + c] / 255;
         // spikes are binned at 60 Hz: place each one at a random time inside its bin
@@ -65,6 +68,34 @@
       nr.spikes.sort(function (x, y) { return x - y; });
       neurons.push(nr);
     }
+    buildLegends();
+  }
+  // legend under each neural panel: brain area colors, with the number of neurons shown
+  function buildLegends() {
+    Array.prototype.slice.call(fig.querySelectorAll('.loop-legend')).forEach(function (el) {
+      el.textContent = '';
+      areas.forEach(function (a, i) {
+        var nShown = neurons.filter(function (nr) { return nr.area === i; }).length;
+        if (!nShown) return;
+        var item = document.createElement('span'), key = document.createElement('i');
+        key.style.background = AREA_COL[i % AREA_COL.length];
+        item.appendChild(key);
+        item.appendChild(document.createTextNode(a.label));
+        item.title = nShown + ' neurons';
+        el.appendChild(item);
+      });
+    });
+  }
+  // row positions: neurons grouped by brain area, with a small gap between groups
+  function layout(H) {
+    var nGroups = 1;
+    for (var c = 1; c < neurons.length; c++) if (neurons[c].area !== neurons[c - 1].area) nGroups++;
+    var rowH = (H - GROUP_GAP * (nGroups - 1)) / neurons.length, y = 0, ys = [];
+    neurons.forEach(function (nr, c) {
+      if (c && nr.area !== neurons[c - 1].area) y += GROUP_GAP;
+      ys.push(y); y += rowH;
+    });
+    return { rowH: rowH, ys: ys };
   }
   function wrap(t) { return ((t % D) + D) % D; }
   function predAt(nr, t) {
@@ -87,38 +118,38 @@
     var fadeAt = function (x) { var u = x / (W * FADE_FRAC); return u >= 1 ? 1 : u * u; };
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, W, H);
-    var rowH = H / neurons.length, tick = Math.max(1, rowH - 0.6);
+    var lay = layout(H), rowH = lay.rowH, tick = Math.max(1, rowH - 0.6);
     // trial boundaries: the clip joins separate 1-s test trials
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
     for (var tb = Math.ceil(t0 / trialSec) * trialSec; tb < t; tb += trialSec) ctx.fillRect(Math.round((tb - t0) * pxs), 0, 1, H);
     var xOf = function (s) { return (s - t0) * pxs; };
     if (p.kind === 'spikes') {
       var lit = [];
-      ctx.fillStyle = COL.ink;
       neurons.forEach(function (nr, c) {
-        var y = c * rowH + (rowH - tick) / 2;
+        var y = lay.ys[c] + (rowH - tick) / 2;
+        ctx.fillStyle = nr.col;
         for (var off = -D; off <= D; off += D) {
           var sp = nr.spikes;
           for (var i = 0; i < sp.length; i++) {
             var x = xOf(sp[i] + off);
             if (x < x0 || x > W) continue;
             var age = (W - x) / pxs;
-            if (age <= FLASH) lit.push([x, y, (1 - age / FLASH) * (1 - age / FLASH)]);
+            if (age <= FLASH) lit.push([x, y, (1 - age / FLASH) * (1 - age / FLASH), nr.col]);
             else { ctx.globalAlpha = fadeAt(x); ctx.fillRect(x, y, 1.25, tick); }
           }
         }
       });
-      ctx.fillStyle = COL.head;
+      // spikes just passed by the playhead flash: a halo in the area color and a white core
       lit.forEach(function (l) {
-        ctx.globalAlpha = 0.45 * l[2]; ctx.fillRect(l[0] - 1.5 - 2 * l[2], l[1] - 1, 3 + 4 * l[2], tick + 2);
-        ctx.globalAlpha = 1; ctx.fillRect(l[0] - 0.5 * l[2], l[1], 1.25 + 1.5 * l[2], tick);
+        ctx.fillStyle = l[3]; ctx.globalAlpha = 0.55 * l[2]; ctx.fillRect(l[0] - 1.5 - 2 * l[2], l[1] - 1, 3 + 4 * l[2], tick + 2);
+        ctx.fillStyle = COL.head; ctx.globalAlpha = 1; ctx.fillRect(l[0] - 0.5 * l[2], l[1], 1.25 + 1.5 * l[2], tick);
       });
     } else {
-      // predicted firing rate per neuron as a heat strip
-      var step = 3, h = COL.heat;
-      ctx.fillStyle = 'rgb(' + h[0] + ',' + h[1] + ',' + h[2] + ')';
+      // predicted firing rate per neuron as a heat strip in its area's color
+      var step = 3;
       neurons.forEach(function (nr, c) {
-        var y = c * rowH;
+        var y = lay.ys[c];
+        ctx.fillStyle = nr.col;
         for (var x = x0; x < W; x += step) {
           var a = Math.max(0, Math.min(1, predAt(nr, t0 + x / pxs)));
           if (a < 0.04) continue;
