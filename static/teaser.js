@@ -6,8 +6,8 @@
  * - Encode: the same 3D behavior plays and the predicted firing rates scroll in as a heat map.
  * The clouds are one continuous run of real SABLE reconstructions of held-out mouse A
  * (static/data/teaser_clip.*, cleaned by tools/build_teaser_clip.py), played back and forth on
- * their own clock and not matched to the trials shown, while the view swings slowly between the
- * two cameras' sides; they are not interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
+ * their own clock and not matched to the trials shown. Both cameras' points are shown fused,
+ * from a fixed viewpoint; they are not interactive. The neural activity is real: recorded spike counts and SABLE-predicted firing
  * rates of 64 neurons over 12 held-out test trials of the same session, exported by
  * tools/build_teaser_neural.py. Rasters and rates are colored and grouped by brain area.
  */
@@ -31,9 +31,8 @@
   var GROUP_GAP = 4;      // px between brain-area groups in the rasters
 
   var CLIP_URL = 'static/data/teaser_clip.json?v=2';
-  var ORBIT = 16;         // s for the view to swing from the right camera's side to the left's and back
-  var YAW_CAM = 0.78;     // yaw at which the view sits beside each camera
-  var cloudOpts = { interactive: false, spin: false, yaw: YAW_CAM, pitch: 0.1, zoom: 1.75, viewMix: 1 };
+  // fixed viewpoint showing both cameras' points fused into one cloud, as in the original plot
+  var cloudOpts = { interactive: false, spin: false, yaw: 0.45, pitch: 0.14, zoom: 1.5 };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'), cloudOpts),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
@@ -44,7 +43,7 @@
   ];
   panels.forEach(function (p) { p.ctx = p.cv.getContext('2d'); });
   var data = null, nF = 0, D = 0, nBins = 0, fps = 60, trialSec = 1, neurons = [], areas = [];
-  var playing = !reduce, clock = WINDOW, cloudClock = 0, orbitClock = 0;
+  var playing = !reduce, clock = WINDOW, cloudClock = 0;
 
   /* ---------- real neural activity (static/data/neural_<session>.json) ---------- */
   var seed = 7;   // seeded jitter, so the raster is identical on every load
@@ -172,13 +171,7 @@
     var x = cloudClock / SEG % (2 * (nF - 1));
     if (x > nF - 1) x = 2 * (nF - 1) - x;
     var k = Math.min(nF - 2, Math.floor(x)), u = x - k;
-    // swing between the two cameras' sides; each camera's surface fades in as the view comes
-    // round to its side, so both sides of the animal are shown without overlapping layers
-    // it lingers beside each camera and passes the front-on view (where they swap) quickly
-    var c = Math.max(-1, Math.min(1, 1.6 * Math.cos(2 * Math.PI * orbitClock / ORBIT)));
-    var yaw = YAW_CAM * Math.sin(Math.PI / 2 * c);
-    var m = Math.max(0, Math.min(1, (yaw + 0.15) / 0.3)), mix = m * m * (3 - 2 * m);
-    views.forEach(function (v) { v.yaw = yaw; v.viewMix = mix; v.setBlend(k, (k + 1) % nF, u); });
+    views.forEach(function (v) { v.setBlend(k, (k + 1) % nF, u); });
   }
 
   /* ---------- playback ---------- */
@@ -196,7 +189,6 @@
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
     clock += dt; if (clock > D + WINDOW) clock -= D;
     cloudClock = (cloudClock + dt) % (2 * (nF - 1) * SEG);
-    orbitClock = (orbitClock + dt) % ORBIT;
     drawAll(clock);
     kick();
   }
