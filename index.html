@@ -88,10 +88,10 @@
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from video</small></div><div class="loop-stage cloud-bg"><canvas id="loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas></div></div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>observed (top) · predicted (bottom)</small></div><div class="loop-stage loop-neural"><canvas id="loop-rates" role="img" aria-label="Observed spike counts and predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
+          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted from 3D</small></div><div class="loop-stage loop-neural"><canvas id="loop-rates" role="img" aria-label="Predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
         </div>
       </div>
-      <figcaption class="note">Each row joins four held-out one-second trials and plays them in real time. The neural activity, 3D cloud and camera views show the same moment, which is the right edge of the activity. Colored lines mark where one trial ends and the next begins. The top row is Mouse B; the bottom row is Mouse A.
+      <figcaption class="note">Each row joins four held-out one-second trials and plays them in real time. The neural activity, 3D cloud and camera views show the same moment, which is the right edge of the activity. The top row is Mouse B; the bottom row is Mouse A.
         <details><summary>About these clips</summary>Each row shows the 48 neurons that the encoder predicts best on the other test trials, one per line, in 1/60 s bins. Predicted rates are scaled per neuron. The clouds and views update 10 times per second. The trials were chosen for clear paw movement and are not consecutive in the recording. The top row is decoded from spikes and the bottom row is reconstructed from the video, both with a SABLE decoder fine-tuned for each mouse and saved camera poses. The dots sample the predicted Gaussian centers, colored by the camera views beside them. For display, depth is smoothed, camera drift is removed, the clamped head and rig are held still, the two views are joined at the midline with a narrow interpolated strip on the crown, snout and chest, brightness is adjusted, and background and stray points are hidden.</details>
       </figcaption>
     </figure>
@@ -295,7 +295,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=19"></script>
-<script src="static/teaser.js?v=39"></script>
+<script src="static/teaser.js?v=41"></script>
 <script src="static/site.js?v=3"></script>
 </body>
 </html>

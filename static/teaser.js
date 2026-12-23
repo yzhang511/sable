@@ -15,8 +15,7 @@
   var SEG = 0.10;         // seconds per shared camera and cloud frame
   var NEURAL_URL = 'static/data/teaser_neural.json?v=2';
   var WINDOW = 2;         // seconds of activity in view
-  var SPLIT = 10;         // px between the observed and predicted halves
-  var COL = { bg: '#07080b', ink: '#ececf1', decode: '#a48bf0', encode: '#e08a4a' };
+  var COL = { bg: '#07080b', ink: '#ececf1' };
 
   var SPIKE_URL = 'static/data/teaser_spikes.json?v=7';
   var VIDEO_URL = 'static/data/teaser_video.json?v=7';
@@ -60,7 +59,7 @@
     p.W = w; p.H = h; p.strip = null; p.cv.width = Math.round(w * dpr); p.cv.height = Math.round(h * dpr);
   }
   // one band of rows: spike counts as cells, or predicted rates as a continuous heat strip
-  function drawBand(ctx, clip, values, isRate, top, W, H) {
+  function drawBand(ctx, clip, values, isRate, W, H) {
     var n = clip.n_neurons, bins = clip.n_bins, colW = W / bins, rowH = H / n;
     var gapX = isRate ? 0 : Math.min(dpr, colW * 0.2), gapY = isRate ? 0 : Math.min(dpr, rowH * 0.25);
     ctx.fillStyle = COL.ink;
@@ -70,9 +69,9 @@
         if (!v) continue;
         ctx.globalAlpha = isRate ? 0.95 * v / 255 : v > 1 ? 1 : 0.62;
         // whole pixels, so there are no seams between cells
-        var x = Math.round(b * colW), y = Math.round(top + c * rowH);
+        var x = Math.round(b * colW), y = Math.round(c * rowH);
         ctx.fillRect(x, y, Math.max(1, Math.round((b + 1) * colW) - x - gapX),
-          Math.max(1, Math.round(top + (c + 1) * rowH) - y - gapY));
+          Math.max(1, Math.round((c + 1) * rowH) - y - gapY));
       }
     }
     ctx.globalAlpha = 1;
@@ -84,17 +83,8 @@
     var strip = document.createElement('canvas'), ctx = strip.getContext('2d');
     strip.width = W; strip.height = H;
     ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, W, H);
-    if (p.row === 'decode') drawBand(ctx, clip, clip.counts, false, 0, W, H);
-    else {
-      var half = (H - SPLIT * dpr) / 2;
-      drawBand(ctx, clip, clip.counts, false, 0, W, half);
-      drawBand(ctx, clip, clip.pred, true, half + SPLIT * dpr, W, half);
-    }
-    // a line where one trial ends and the next begins
-    ctx.fillStyle = p.row === 'decode' ? COL.decode : COL.encode;
-    for (var b = 0; b < clip.n_bins; b += clip.trial_bins) {
-      ctx.fillRect(Math.round(b * W / clip.n_bins), 0, Math.round(1.5 * dpr), H);
-    }
+    if (p.row === 'decode') drawBand(ctx, clip, clip.counts, false, W, H);
+    else drawBand(ctx, clip, clip.pred, true, W, H);
     return strip;
   }
   function drawNeural(p) {
