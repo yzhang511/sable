@@ -116,6 +116,26 @@
     ctx.fillText('Neuron', 0, 0);
     ctx.restore();
   }
+  // rates are scaled per neuron, so the bar runs from low to high rather than in Hz
+  function drawColorBar(ctx, right, top, bottom) {
+    var x = right + Math.round(7 * dpr), w = Math.round(6 * dpr), h = bottom - top;
+    for (var y = 0; y < h; y++) {
+      ctx.fillStyle = 'rgb(' + LUT[Math.round(255 * (1 - y / (h - 1)))].join(',') + ')';
+      ctx.fillRect(x, top + y, w, 1);
+    }
+    // a thin outline keeps the dark end visible on the black panel
+    ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = Math.max(1, Math.round(0.75 * dpr));
+    ctx.strokeRect(x - ctx.lineWidth / 2, top - ctx.lineWidth / 2, w + ctx.lineWidth, h + ctx.lineWidth);
+    ctx.fillStyle = '#fff';
+    ctx.font = '500 ' + 10 * dpr + 'px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('High', x + w / 2, top - 9 * dpr);
+    ctx.fillText('Low', x + w / 2, bottom + LABEL * dpr);
+    ctx.save();
+    ctx.translate(x + w + 9 * dpr, (top + bottom) / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillText('Firing rate', 0, 0);
+    ctx.restore();
+  }
   function drawNeural(p) {
     if (!p.W) return;
     var ctx = p.ctx, left = Math.round(PAD_X * dpr), top = Math.round(PAD_Y * dpr);
@@ -130,6 +150,7 @@
     ctx.drawImage(p.strip, x, top);
     ctx.restore();
     drawAxes(ctx, left, top, right, bottom);
+    drawColorBar(ctx, right, top, bottom);
   }
   var inputs = document.getElementById('loop-inputs');
   var decoded = document.getElementById('loop-decoded');
