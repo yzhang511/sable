@@ -246,8 +246,7 @@
     new ResizeObserver(function () { if (data) drawAll(); }).observe(fig);
   }
 
-  // The illustration lives outside the IBL session and can be switched off
-  // during playback. The compact file layout is in build_teaser_noses.py.
+  // The overlay format is defined in build_teaser_noses.py.
   async function loadNose(clip) {
     var url = clip.meta.file.replace('.bin', '_nose.bin') + '?v=6';
     var response = await fetch(url);
@@ -274,14 +273,8 @@
   }
 
   function enableNoses(overlays) {
-    var toggle = document.getElementById('loop-face');
-    toggle.closest('figcaption').hidden = false;
-    function update() {
-      views.forEach(function (v, i) { v.noseOverlay = toggle.checked ? overlays[i] : null; });
-      drawAll();
-    }
-    toggle.addEventListener('change', update);
-    update();
+    views.forEach(function (v, i) { v.noseOverlay = overlays[i]; });
+    drawAll();
   }
 
   var neuralP = fetch(NEURAL_URL).then(function (r) {

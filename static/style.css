@@ -60,9 +60,6 @@ canvas.is-grabbing { cursor: grabbing; }
 .stage-status { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-size: 0.9rem; pointer-events: none; text-align: center; padding: 16px; }
 /* decode / encode rows */
 .loop { margin: 8px 0 0; display: grid; gap: 12px; }
-.loop-reference { color: var(--muted); font-size: .8rem; text-align: center; }
-.loop-reference label { cursor: pointer; }
-.loop-reference input { vertical-align: middle; accent-color: var(--sable-2); }
 .loop-row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
 .loop-row-head h3 { margin: 0; font-size: 1rem; font-weight: 500; color: var(--muted); }
 .loop-row-head h3 b { font-weight: 700; margin-right: 4px; }
