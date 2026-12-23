@@ -141,7 +141,6 @@ section { padding-top: clamp(64px, 8vw, 112px); scroll-margin-top: 12px; }
 .contrib { text-align: left; background: linear-gradient(180deg, var(--card-2), var(--card)); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, transform .15s; }
 .contrib:hover { border-color: #3a3d48; transform: translateY(-2px); }
 .contrib.is-current { border-color: rgba(210,124,48,0.6); }
-.contrib-num { font-size: 0.75rem; font-weight: 700; color: var(--muted); letter-spacing: 0.08em; }
 .contrib strong { font-size: 1.1rem; line-height: 1.25; }
 .contrib-stat { font-size: 1.25rem; font-weight: 700; color: var(--sable-2); font-variant-numeric: tabular-nums; }
 .contrib-stat em { font-style: normal; font-size: 0.85rem; font-weight: 500; color: var(--muted); }

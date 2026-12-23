@@ -120,7 +120,7 @@
 
   var drawn = {};
   onTab.encoding = function () { if (!drawn.enc) { drawn.enc = 1; drawEnc(); drawParts(); } };
-  openTab('decoding');
+  openTab('encoding');
   window.addEventListener('resize', function () {
     if (drawn.enc) drawEnc();
   });
