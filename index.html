@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=10">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=21">
+  <link rel="stylesheet" href="static/style.css?v=22">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -74,7 +74,7 @@
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="loop-panel">
             <div class="loop-head"><span>Decoded views</span><small>Left · Right</small></div>
-            <div class="loop-stage loop-cameras"><div class="loop-pair"><img id="loop-decoded" src="static/images/ibl/teaser-spikes.webp?v=3" alt="Left and right views rendered from the spike-decoded 3D Gaussians"></div></div>
+            <div class="loop-stage loop-cameras"><div class="loop-pair" id="loop-decoded"><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Left view rendered from the spike-decoded 3D Gaussians"></div><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Right view rendered from the spike-decoded 3D Gaussians"></div></div></div>
           </div>
         </div>
       </div>
@@ -83,7 +83,7 @@
         <div class="loop-grid">
           <div class="loop-panel">
             <div class="loop-head"><span>Original views</span><small>Left · Right</small></div>
-            <div class="loop-stage loop-cameras"><div class="loop-pair"><img id="loop-inputs" src="static/images/ibl/teaser-video.webp?v=1" alt="Left and right IBL camera frames for this point cloud"></div></div>
+            <div class="loop-stage loop-cameras"><div class="loop-pair" id="loop-inputs"><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Left IBL camera frame for this point cloud"></div><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Right IBL camera frame for this point cloud"></div></div></div>
           </div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from video</small></div><div class="loop-stage cloud-bg"><canvas id="loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas></div></div>
@@ -292,7 +292,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=19"></script>
-<script src="static/teaser.js?v=50"></script>
+<script src="static/teaser.js?v=51"></script>
 <script src="static/site.js?v=3"></script>
 </body>
 </html>

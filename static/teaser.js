@@ -198,14 +198,14 @@
     drawColorBar(ctx, right, top, bottom);
     drawFront(p, pos, right, top, bottom);
   }
-  var inputs = document.getElementById('loop-inputs');
-  var decoded = document.getElementById('loop-decoded');
+  // left and right views of both rows; each image is a sheet with one row per frame
+  var sheets = Array.prototype.slice.call(fig.querySelectorAll('.loop-view img'));
   var inputFrame = -1;
   function drawAll() {
     var frameIndex = Math.floor(cloudClock / SEG + 1e-9) % nF;
     if (inputFrame !== frameIndex) {
       inputFrame = frameIndex;
-      decoded.style.transform = inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
+      sheets.forEach(function (im) { im.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)'; });
     }
     panels.forEach(function (p) { size(p); drawNeural(p); });
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
@@ -256,10 +256,11 @@
       return r.json();
     }).then(Cloud.loadSession);
   }
-  Promise.all([loadClip(SPIKE_URL), loadClip(VIDEO_URL), neuralP, decoded.decode(), inputs.decode()]).then(function (res) {
+  Promise.all([loadClip(SPIKE_URL), loadClip(VIDEO_URL), neuralP].concat(
+    sheets.map(function (im) { return im.decode(); }))).then(function (res) {
     nF = res[0].frames.length;
     if (nF !== res[1].frames.length || nF < 2 ||
-        [decoded, inputs].some(function (im) { return im.naturalHeight * 2 !== im.naturalWidth * nF; })) {
+        sheets.some(function (im) { return im.naturalHeight * 2 !== im.naturalWidth * nF; })) {
       throw new Error('Mismatched cloud and camera frames');
     }
     views.forEach(function (v, i) { v.setSession(res[i], 0); });
