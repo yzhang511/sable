@@ -21,8 +21,8 @@
   var LABEL = 11;         // distance from an axis line to the middle of its label, in CSS pixels
   var TRIAL_GAP = 20;     // empty space between trials, in CSS pixels
 
-  var SPIKE_URL = 'static/data/teaser_spikes.json?v=12';
-  var VIDEO_URL = 'static/data/teaser_video.json?v=12';
+  var SPIKE_URL = 'static/data/teaser_spikes.json?v=10';
+  var VIDEO_URL = 'static/data/teaser_video.json?v=10';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
   var ORBIT_PERIOD = 12;
