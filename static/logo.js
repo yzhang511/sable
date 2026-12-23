@@ -5,7 +5,6 @@
  * The mouse is one smooth implicit surface (a soft union of ellipsoids: pear-shaped body, round
  * head, pointed snout, big round ears, little feet, a long curling tail). Candidate points are
  * projected onto that surface and thinned to an even spacing, so the dots read as a clean scan.
- * The nose is a small dense dot patch added on top.
  */
 (function () {
   'use strict';
@@ -18,8 +17,8 @@
   var seed = 5;
   function rand() { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }
 
-  // Blue fur with a darker nose for contrast on white.
-  var SKY = [147, 210, 255], AZURE = [79, 151, 255], DEEP = [37, 74, 148];
+  // Two-tone blue fur for contrast on white.
+  var SKY = [147, 210, 255], AZURE = [79, 151, 255];
 
   function sub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
   function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -125,35 +124,13 @@
     pts.push({ l: p, n: rotY(grad(p), TURN), col: tone(p, g, fb), tag: g, small: false });
   });
 
-  // nose: a dense dot patch laid on the snout tip, found by marching a ray in toward it
-  function onSurface(from, dir) {
-    var p = from.slice();
-    for (var i = 0; i < 120; i++) {
-      var fv = field(p)[0]; if (fv < 0.001) break;
-      var st = Math.max(fv, 0.004); p = [p[0] + dir[0] * st, p[1] + dir[1] * st, p[2] + dir[2] * st];
-    }
-    return p;
-  }
-  function patch(c, rx, ry, n, col, tag) {
-    var nrm = grad(c), right = norm(cross([0, 1, 0], nrm)), up = cross(nrm, right);
-    for (var i = 0; i < n; i++) {
-      var rr = Math.sqrt((i + 0.5) / n), th = i * 2.399963;
-      var u = Math.cos(th) * rr * rx, v = Math.sin(th) * rr * ry;
-      pts.push({ l: [c[0] + right[0] * u + up[0] * v + nrm[0] * 0.012, c[1] + right[1] * u + up[1] * v + nrm[1] * 0.012,
-                     c[2] + right[2] * u + up[2] * v + nrm[2] * 0.012],
-                 n: rotY(nrm, TURN), col: col, tag: tag, small: true, cy: c[1] });
-    }
-    return nrm;
-  }
-  patch(onSurface([0, 0.1, 1.4], [0, -0.05, -1]), 0.04, 0.034, 16, DEEP, 'nose');
-
   // posed point: a little head nod, ear twitch, breathing
   var tilt = 0, breath = 0, LIGHT = norm([-0.4, 0.6, 0.7]);
   function pose(q, blink) {
     var p = q.l;
     if (q.tag === 'eye' && !q.glint) p = [p[0], q.cy + (p[1] - q.cy) * blink, p[2]];
     if (q.tag === 'ear') p = [p[0], p[1], p[2] + tilt * 0.4 * (p[1] - 0.3)];
-    if (q.tag === 'head' || q.tag === 'ear' || q.tag === 'eye' || q.tag === 'nose') {
+    if (q.tag === 'head' || q.tag === 'ear' || q.tag === 'eye') {
       var d = rotX([p[0], p[1] - 0.1, p[2] - 0.2], -tilt * 0.6);
       p = [d[0], d[1] + 0.1, d[2] + 0.2];
     }
