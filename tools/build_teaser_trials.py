@@ -601,6 +601,39 @@ def rebuild_head(coords, lum, region, midline, floor):
     return replaced, np.repeat(new[None], len(coords), axis=0), tones, camera
 
 
+def soften_join(blob, meta):
+    """Feather recessed points and abrupt lighting changes on the fixed face."""
+    n = meta['rig_start']
+    side = np.frombuffer(blob, 'u1', n)
+    frames = meta['frames']
+    positions = [np.frombuffer(blob, '<i2', 3*n, f['xyz_offset']).reshape(n, 3)
+                 for f in frames]
+    levels = [np.frombuffer(blob, 'u1', n, f['lum_offset']) for f in frames]
+    scale = meta['scale']
+    x, y, z = positions[0].T * scale
+    fixed = np.all([np.all(p == positions[0], axis=1) for p in positions], axis=0)
+    fixed &= np.all(np.stack(levels) >= 16, axis=0)
+    face = fixed & (y > -0.12) & (z > -0.10)
+    upper = face & (y > 0)
+    mid = (x[upper & (side == 0)].min() + x[upper & (side == 1)].max()) / 2
+    x -= mid
+    light = np.stack(levels).astype(float)
+    for i in np.flatnonzero(face & (abs(x) < 0.075)):
+        # Blend across the join at the same height, preserving the snout's slope.
+        near = face & (abs(y-y[i]) < 0.03) & (abs(x-x[i]) < 0.10)
+        if not (x[near].min() < -0.025 and x[near].max() > 0.025):
+            continue
+        dx, dy = x[near]-x[i], y[near]-y[i]
+        w = np.exp(-0.5*((dx/0.044)**2 + (dy/0.012)**2))
+        w /= w.sum()
+        fade = (1-(x[i]/0.075)**2)**2 * np.clip((y[i]+0.12)/0.06, 0, 1)
+        lift = fade * np.clip(w @ z[near]-z[i], 0, 0.018)
+        tone = light[:, i] + fade*0.85*(light[:, near] @ w-light[:, i])
+        for p, level, value in zip(positions, levels, tone):
+            p[i, 2] += int(round(lift/scale))
+            level[i] = round(value)
+
+
 def pack(name, clip):
     """Clean and sample both decoded views, then quantize them for cloud.js."""
     out = Path(__file__).resolve().parents[1] / 'static'
@@ -703,9 +736,10 @@ def pack(name, clip):
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session=name.replace('_', '-'), source_session=clip['session'],
-                file=f'static/data/{name}.bin', version=10, n_points=len(view),
+                file=f'static/data/{name}.bin', version=12, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
+    soften_join(blob, meta)
     (out / f'data/{name}.bin').write_bytes(blob)
     (out / f'data/{name}.json').write_text(json.dumps(meta, separators=(',', ':'))+'\n')
     print(len(view), meta['rig_start'], meta['wheel_start'], coords.reshape(-1, 3).min(0),
