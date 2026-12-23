@@ -1,6 +1,6 @@
 /* The decoding row shows Mouse B and the encoding row Mouse A. Each row joins four held-out
  * one-second trials and plays them forward in real time. One clock drives the cloud, the camera
- * strip and the scrolling activity, whose right edge is the current moment. The activity is
+ * strip and the scrolling activity, where a pulsing line marks the current moment. The activity is
  * exported by tools/build_teaser_neural.py: 48 neurons per row, in 60 Hz bins.
  */
 (function () {
@@ -17,6 +17,7 @@
   var WINDOW = 2;         // seconds of activity in view
   // equal margins on opposite sides center the heat map; the axis labels sit inside them
   var PAD_X = 32, PAD_Y = 20;   // CSS pixels
+  var NOW = 0.5;          // where the current moment sits across the heat map
   var LABEL = 11;         // distance from an axis line to the middle of its label, in CSS pixels
   var TRIAL_GAP = 20;     // empty space between trials, in CSS pixels
 
@@ -136,21 +137,36 @@
     ctx.fillText('Firing rate', 0, 0);
     ctx.restore();
   }
+  // the current moment of the video; cyan stands out from every heat map color
+  function drawNow(ctx, x, top, bottom) {
+    var w = Math.max(2, Math.round(2 * dpr)), tip = 5 * dpr;
+    // one soft pulse per second, steady while paused or with reduced motion
+    ctx.globalAlpha = playing && !reduce ? 0.65 + 0.35 * Math.cos(2 * Math.PI * orbitClock) : 1;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(x - w, top, 2 * w, bottom - top);
+    ctx.fillStyle = '#5fe6ff';
+    ctx.fillRect(x - w / 2, top - dpr, w, bottom - top + dpr);
+    ctx.beginPath();
+    ctx.moveTo(x - tip, top - dpr - tip * 1.2); ctx.lineTo(x + tip, top - dpr - tip * 1.2); ctx.lineTo(x, top);
+    ctx.fill();
+    ctx.globalAlpha = 1;
+  }
   function drawNeural(p) {
     if (!p.W) return;
     var ctx = p.ctx, left = Math.round(PAD_X * dpr), top = Math.round(PAD_Y * dpr);
     var right = p.cv.width - left, bottom = p.cv.height - top;
     if (!p.strip) p.strip = drawStrip(p, right - left, bottom - top);
-    var W = p.strip.width, x = right - Math.round(W * cloudClock / (nF * SEG));
+    var now = Math.round(left + NOW * (right - left));
+    var W = p.strip.width, x = now - Math.round(W * cloudClock / (nF * SEG));
     ctx.clearRect(0, 0, p.cv.width, p.cv.height);
     ctx.save();
     ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
-    // the loop repeats, so the stretch before its start is its own end
-    ctx.drawImage(p.strip, x - W, top);
-    ctx.drawImage(p.strip, x, top);
+    // the loop repeats, so its end comes before its start and its start follows its end
+    for (var k = -1; k <= 1; k++) ctx.drawImage(p.strip, x + k * W, top);
     ctx.restore();
     drawAxes(ctx, left, top, right, bottom);
     drawColorBar(ctx, right, top, bottom);
+    drawNow(ctx, now, top, bottom);
   }
   var inputs = document.getElementById('loop-inputs');
   var decoded = document.getElementById('loop-decoded');
@@ -177,7 +193,7 @@
   function setPlaying(on) {
     playing = on; fig.classList.toggle('is-paused', !on);
     playBtn.setAttribute('aria-pressed', on); playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
-    if (on) kick();
+    if (on) kick(); else if (data) drawAll();
   }
   playBtn.addEventListener('click', function () { setPlaying(!playing); });
 
