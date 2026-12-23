@@ -15,7 +15,9 @@
   var SEG = 0.10;         // seconds per shared camera and cloud frame
   var NEURAL_URL = 'static/data/teaser_neural.json?v=3';
   var WINDOW = 2;         // seconds of activity in view
-  var AXIS = 20;          // room for the axis lines and labels, in CSS pixels
+  // equal margins on opposite sides center the heat map; the axis labels sit inside them
+  var PAD_X = 32, PAD_Y = 20;   // CSS pixels
+  var LABEL = 11;         // distance from an axis line to the middle of its label, in CSS pixels
   var TRIAL_GAP = 20;     // empty space between trials, in CSS pixels
 
   var SPIKE_URL = 'static/data/teaser_spikes.json?v=10';
@@ -101,31 +103,33 @@
     drawRates(strip.getContext('2d'), clip, strip.width, plotH);
     return strip;
   }
-  function drawAxes(ctx, left, bottom, W) {
+  function drawAxes(ctx, left, top, right, bottom) {
     var line = Math.max(1, Math.round(1.25 * dpr));
     ctx.fillStyle = '#fff';
-    ctx.fillRect(left - line, 0, line, bottom + line);
-    ctx.fillRect(left - line, bottom, W - left + line, line);
+    ctx.fillRect(left - line, top, line, bottom - top + line);
+    ctx.fillRect(left - line, bottom, right - left + line, line);
     ctx.font = '500 ' + 11 * dpr + 'px Inter, system-ui, sans-serif';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    var mid = AXIS * dpr * 0.42;
-    ctx.fillText('Time', (left + W) / 2, ctx.canvas.height - mid);
+    ctx.fillText('Time', (left + right) / 2, bottom + LABEL * dpr);
     ctx.save();
-    ctx.translate(mid, bottom / 2); ctx.rotate(-Math.PI / 2);
+    ctx.translate(left - LABEL * dpr, (top + bottom) / 2); ctx.rotate(-Math.PI / 2);
     ctx.fillText('Neuron', 0, 0);
     ctx.restore();
   }
   function drawNeural(p) {
     if (!p.W) return;
-    var ctx = p.ctx, left = Math.round(AXIS * dpr), plotW = p.cv.width - left, plotH = p.cv.height - left;
-    if (!p.strip) p.strip = drawStrip(p, plotW, plotH);
-    var W = p.strip.width, x = p.cv.width - Math.round(W * cloudClock / (nF * SEG));
+    var ctx = p.ctx, left = Math.round(PAD_X * dpr), top = Math.round(PAD_Y * dpr);
+    var right = p.cv.width - left, bottom = p.cv.height - top;
+    if (!p.strip) p.strip = drawStrip(p, right - left, bottom - top);
+    var W = p.strip.width, x = right - Math.round(W * cloudClock / (nF * SEG));
     ctx.clearRect(0, 0, p.cv.width, p.cv.height);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
     // the loop repeats, so the stretch before its start is its own end
-    ctx.drawImage(p.strip, x - W, 0);
-    ctx.drawImage(p.strip, x, 0);
-    ctx.clearRect(0, 0, left, p.cv.height);
-    drawAxes(ctx, left, plotH, p.cv.width);
+    ctx.drawImage(p.strip, x - W, top);
+    ctx.drawImage(p.strip, x, top);
+    ctx.restore();
+    drawAxes(ctx, left, top, right, bottom);
   }
   var inputs = document.getElementById('loop-inputs');
   var decoded = document.getElementById('loop-decoded');
