@@ -15,6 +15,8 @@
   var SEG = 0.10;         // seconds per shared camera and cloud frame
   var NEURAL_URL = 'static/data/teaser_neural.json?v=3';
   var WINDOW = 2;         // seconds of activity in view
+  var AXIS = 20;          // room for the axis lines and labels, in CSS pixels
+  var TRIAL_GAP = 8;      // empty space between trials, in CSS pixels
 
   var SPIKE_URL = 'static/data/teaser_spikes.json?v=10';
   var VIDEO_URL = 'static/data/teaser_video.json?v=10';
@@ -68,40 +70,62 @@
   }
   // firing rates as a heat map, blended over time but never between neurons
   function drawRates(ctx, clip, W, H) {
-    var n = clip.n_neurons, bins = clip.n_bins;
-    var src = document.createElement('canvas'), sctx = src.getContext('2d');
-    src.width = bins; src.height = n;
-    var img = sctx.createImageData(bins, n);
-    for (var b = 0; b < bins; b++) {
-      for (var c = 0; c < n; c++) {
-        var rgb = LUT[clip.rates[b * n + c]], o = 4 * (c * bins + b);
-        img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
-      }
-    }
-    sctx.putImageData(img, 0, 0);
+    var n = clip.n_neurons, bins = clip.n_bins, len = clip.trial_bins;
+    var gap = Math.round(TRIAL_GAP * dpr / 2);
     ctx.imageSmoothingEnabled = true;
-    for (var r = 0; r < n; r++) {
-      // whole pixels, so there are no seams between rows
-      var y = Math.round(r * H / n);
-      ctx.drawImage(src, 0, r, bins, 1, 0, y, W, Math.round((r + 1) * H / n) - y);
+    for (var t = 0; t < bins / len; t++) {
+      // one image per trial, so scaling never mixes neighboring trials
+      var src = document.createElement('canvas'), sctx = src.getContext('2d');
+      src.width = len; src.height = n;
+      var img = sctx.createImageData(len, n);
+      for (var b = 0; b < len; b++) {
+        for (var c = 0; c < n; c++) {
+          var rgb = LUT[clip.rates[(t * len + b) * n + c]], o = 4 * (c * len + b);
+          img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
+        }
+      }
+      sctx.putImageData(img, 0, 0);
+      // each trial keeps its one-second slot and gives up half a gap at either end
+      var x0 = Math.round(t * len * W / bins) + gap, x1 = Math.round((t + 1) * len * W / bins) - gap;
+      for (var r = 0; r < n; r++) {
+        // whole pixels, so there are no seams between rows
+        var y = Math.round(r * H / n);
+        ctx.drawImage(src, 0, r, len, 1, x0, y, x1 - x0, Math.round((r + 1) * H / n) - y);
+      }
     }
   }
   // the whole loop is drawn once, in device pixels, then scrolled
-  function drawStrip(p) {
-    var clip = neural[p.row], H = p.cv.height;
-    var W = Math.round(p.cv.width * clip.n_bins / (WINDOW * neural.fps));
-    var strip = document.createElement('canvas'), ctx = strip.getContext('2d');
-    strip.width = W; strip.height = H;
-    drawRates(ctx, clip, W, H);
+  function drawStrip(p, plotW, plotH) {
+    var clip = neural[p.row], strip = document.createElement('canvas');
+    strip.width = Math.round(plotW * clip.n_bins / (WINDOW * neural.fps)); strip.height = plotH;
+    drawRates(strip.getContext('2d'), clip, strip.width, plotH);
     return strip;
+  }
+  function drawAxes(ctx, left, bottom, W) {
+    var line = Math.max(1, Math.round(1.25 * dpr));
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(left - line, 0, line, bottom + line);
+    ctx.fillRect(left - line, bottom, W - left + line, line);
+    ctx.font = '500 ' + 11 * dpr + 'px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    var mid = AXIS * dpr * 0.42;
+    ctx.fillText('Time', (left + W) / 2, ctx.canvas.height - mid);
+    ctx.save();
+    ctx.translate(mid, bottom / 2); ctx.rotate(-Math.PI / 2);
+    ctx.fillText('Neuron', 0, 0);
+    ctx.restore();
   }
   function drawNeural(p) {
     if (!p.W) return;
-    if (!p.strip) p.strip = drawStrip(p);
+    var ctx = p.ctx, left = Math.round(AXIS * dpr), plotW = p.cv.width - left, plotH = p.cv.height - left;
+    if (!p.strip) p.strip = drawStrip(p, plotW, plotH);
     var W = p.strip.width, x = p.cv.width - Math.round(W * cloudClock / (nF * SEG));
+    ctx.clearRect(0, 0, p.cv.width, p.cv.height);
     // the loop repeats, so the stretch before its start is its own end
-    p.ctx.drawImage(p.strip, x - W, 0);
-    p.ctx.drawImage(p.strip, x, 0);
+    ctx.drawImage(p.strip, x - W, 0);
+    ctx.drawImage(p.strip, x, 0);
+    ctx.clearRect(0, 0, left, p.cv.height);
+    drawAxes(ctx, left, plotH, p.cv.width);
   }
   var inputs = document.getElementById('loop-inputs');
   var decoded = document.getElementById('loop-decoded');
