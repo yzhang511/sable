@@ -49,35 +49,24 @@
   });
 
   /* ---------- charts ---------- */
-  function hbars(el, rows, o) {
-    // o: {min, max, step, fmt, unit, ref}
+  function vbars(el, rows, o) {
+    // o: {max, step, fmt, unit}
+    var pct = function (v) { return Math.max(0, Math.min(100, v / o.max * 100)); };
     el.innerHTML = '';
-    var span = o.max - o.min, pos = function (v) { return Math.max(0, Math.min(100, (v - o.min) / span * 100)); };
-    var plot = document.createElement('div'); plot.className = 'hb-plot';
+    var plot = document.createElement('div'); plot.className = 'vb-plot';
+    for (var t = 0; t <= o.max + 1e-9; t += o.step) {
+      plot.insertAdjacentHTML('beforeend', '<span class="vb-grid" style="bottom:' + pct(t) + '%"><i>' + o.fmt(t, true) + '</i></span>');
+    }
     rows.forEach(function (r) {
-      var row = document.createElement('div');
-      row.className = 'hb-row' + (r.ours ? ' is-ours' : '') + (r.hatch ? ' is-hatch' : '');
-      row.innerHTML = '<span class="hb-name">' + r.name + '</span><span class="hb-track"><span class="hb-bar"></span></span><span class="hb-val">' + o.fmt(r.v) + (r.se ? '<span class="se"> ± ' + o.fmt(r.se) + '</span>' : '') + '</span>';
-      plot.appendChild(row);
-      var bar = row.querySelector('.hb-bar');
-      requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.width = pos(r.v) + '%'; }); });
-      bindTip(row, '<b>' + r.name + '</b>' + (r.note ? '<span class="tip-sub">' + r.note + '</span>' : '') + '<span class="tip-val">' + o.fmt(r.v) + o.unit + (r.se ? ' ± ' + o.fmt(r.se) + ' SE' : '') + '</span>');
+      var col = document.createElement('div');
+      col.className = 'vb-col' + (r.ours ? ' is-ours' : '') + (r.hatch ? ' is-hatch' : '');
+      col.innerHTML = '<span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '</span>';
+      plot.appendChild(col);
+      var bar = col.querySelector('.vb-bar');
+      requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.height = pct(r.v) + '%'; }); });
+      bindTip(col, '<b>' + r.name + '</b>' + (r.note ? '<span class="tip-sub">' + r.note + '</span>' : '') + '<span class="tip-val">' + o.fmt(r.v) + o.unit + '</span>');
     });
     el.appendChild(plot);
-    var axis = document.createElement('div'); axis.className = 'hb-row hb-axis';
-    var ticks = '';
-    for (var t = o.min; t <= o.max + 1e-9; t += o.step) ticks += '<span class="hb-tick" style="left:' + pos(t) + '%">' + o.fmt(t, true) + '</span><span class="hb-grid" style="left:' + pos(t) + '%"></span>';
-    if (o.ref) ticks += '<span class="hb-ref" style="left:' + pos(o.ref.v) + '%" title="' + o.ref.label + '"></span>';
-    axis.innerHTML = '<span class="hb-name"></span><span class="hb-track">' + ticks + '</span><span class="hb-val"></span>';
-    el.appendChild(axis);
-    // gridlines + reference line span the whole plot
-    var overlay = axis.querySelector('.hb-track');
-    plot.style.setProperty('--grid-n', 0);
-    all('.hb-grid, .hb-ref', overlay).forEach(function (g) { g.style.height = (plot.offsetHeight + 4) + 'px'; });
-    if (o.ref) {
-      var lbl = document.createElement('span'); lbl.className = 'hb-ref-label'; lbl.style.left = pos(o.ref.v) + '%';
-      lbl.textContent = o.ref.label; overlay.appendChild(lbl);
-    }
   }
 
   // encoding (Fig. 4B)
@@ -87,15 +76,12 @@
     { name: 'SABLE', note: 'full model, 3D embeddings', v: 0.182, ours: true }
   ];
   function drawEnc() {
-    hbars($('enc-bars'), ENC, { min: 0, max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
+    vbars($('enc-bars'), ENC, { max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
   }
 
   var drawn = {};
   onTab.encoding = function () { if (!drawn.enc) { drawn.enc = 1; drawEnc(); } };
   openTab('encoding');
-  window.addEventListener('resize', function () {
-    if (drawn.enc) drawEnc();
-  });
 
   /* ---------- BibTeX copy ---------- */
   document.querySelector('.copy-btn').addEventListener('click', function () {
