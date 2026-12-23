@@ -601,6 +601,42 @@ def rebuild_head(coords, lum, region, midline, floor):
     return replaced, np.repeat(new[None], len(coords), axis=0), tones, camera
 
 
+def bridge_crown(name, coords, lum, view, region):
+    """Add a thin strip across the upper join in these two normalized clips."""
+    # Control points along the rim (x, y, z), in viewer coordinates.
+    rims = {
+        'teaser_spikes': [(-.085, .476, .204), (.005, .489, .205), (.096, .482, .207)],
+        'teaser_video': [(-.065, .386, .308), (.020, .413, .311), (.146, .431, .304)],
+    }
+    x, y, z = np.array(rims[name]).T
+    points = coords[0]
+    crown = np.flatnonzero((region == 1) & (points[:, 1] > y.min()-.06))
+    tree = cKDTree(points[crown])
+    rng = np.random.default_rng(42)
+    u = rng.uniform(x.min(), x.max(), 3000)
+    drop = rng.uniform(0, .042, len(u))
+    candidates = np.column_stack((u, np.interp(u, x, y)-drop,
+                                  np.interp(u, x, z)+.41*drop))
+    # Only fill empty space in front of the recessed surface. Keep the
+    # spacing of the resampled head and borrow tone from the same frame.
+    distance, near = tree.query(candidates, 6)
+    added, neighbors = [], []
+    for p, d, ids in zip(candidates, distance, crown[near]):
+        if d[0] < .0095 or p[2] < points[ids, 2].mean()-.003:
+            continue
+        if added and np.min(np.linalg.norm(added-p, axis=1)) < .012:
+            continue
+        added.append(p)
+        neighbors.append(ids)
+    i = np.count_nonzero(region == 1)
+    extra = np.broadcast_to(added, (len(coords), len(added), 3))
+    tones = lum[:, neighbors].mean(axis=2).round().astype(lum.dtype)
+    sides = view[np.array(neighbors)[:, 0]]
+    return (np.concatenate((coords[:, :i], extra, coords[:, i:]), axis=1),
+            np.concatenate((lum[:, :i], tones, lum[:, i:]), axis=1),
+            np.insert(view, i, sides), np.insert(region, i, np.ones(len(added), int)))
+
+
 def pack(name, clip):
     """Clean and sample both decoded views, then quantize them for cloud.js."""
     out = Path(__file__).resolve().parents[1] / 'static'
@@ -692,6 +728,7 @@ def pack(name, clip):
         light[shown[np.bincount(group)[group] < 150]] = 0
     coords[lum == 0] = 0
     scale = float(np.abs(coords).max()/32767)
+    coords, lum, view, region = bridge_crown(name, coords, lum, view, region)
     blob = bytearray(view.tobytes())
     blob.extend(bytes(-len(blob) % 4))
     rows = []
@@ -703,7 +740,7 @@ def pack(name, clip):
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session=name.replace('_', '-'), source_session=clip['session'],
-                file=f'static/data/{name}.bin', version=10, n_points=len(view),
+                file=f'static/data/{name}.bin', version=13, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / f'data/{name}.bin').write_bytes(blob)
