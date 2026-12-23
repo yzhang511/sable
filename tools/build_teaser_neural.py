@@ -3,10 +3,11 @@
 Each row of the teaser joins four held-out one-second test trials of one mouse, in the order
 used by ``build_teaser_trials.py``, and shows the activity recorded in those same trials.
 
-Writes ``static/data/teaser_neural.json``. Counts and rates are uint8, base64, with shape
-(bins, neurons), where the trials follow each other along the bins. Rates are predicted by the
-SABLE-frame encoder, and each neuron is stretched between its own 5th and 99.5th percentiles
-over the other test trials. The neurons shown are the best predicted ones, also chosen on the
+Writes ``static/data/teaser_neural.json``. Rates are uint8, base64, with shape (bins, neurons),
+where the trials follow each other along the bins. The decode row shows recorded firing rates,
+which are spike counts smoothed over time within each trial. The encode row shows the rates
+predicted by the SABLE-frame encoder. Each neuron is stretched between its own 5th and 99.5th
+percentiles over the other test trials. The neurons shown are the best predicted ones, also chosen on the
 other test trials only, so the displayed trials do not influence which neurons appear.
 
 Run with an environment that has numpy and scipy.
@@ -31,14 +32,18 @@ FPS = 60
 N_NEURONS = 48
 MIN_RATE_HZ = 4.0
 MAX_RATE_HZ = 60.0
+# width of the Gaussian that turns spike counts into firing rates, in bins (50 ms)
+SMOOTH_BINS = 3
 # trials are shown one after another, in the order used by build_teaser_trials.py
 CLIPS = {
     'decode': {
+        'source': 'recorded',
         'session': '781b35fd-e1f0-4d14-b2bb-95b7263082bb',
         'results': 'encoding_results_frame.npy',
         'trials': [47, 4, 45, 27],
     },
     'encode': {
+        'source': 'predicted',
         'session': '4b00df29-3769-43be-bb40-128b1cba6d35',
         'results': 'encoding_results_frame_4b.npy',
         'trials': [0, 7, 36, 10],
@@ -77,7 +82,7 @@ def export(clip: dict) -> dict:
         clip: Entry of ``CLIPS``.
 
     Returns:
-        JSON-ready dict with counts and rates.
+        JSON-ready dict with the firing rates.
     """
     session, trials = clip['session'], clip['trials']
     path = RESULTS / session / clip['results']
@@ -85,21 +90,24 @@ def export(clip: dict) -> dict:
     gt, pred = np.asarray(res['gt']), np.asarray(res['pred'])
     other = ~np.isin(np.arange(len(gt)), trials)
     idx = select_neurons(gt[other], pred[other])
-    low, high = np.percentile(pred[other][:, :, idx], [5, 99.5], axis=(0, 1))
-    counts = np.concatenate([gt[trial][:, idx] for trial in trials])
-    counts = np.clip(counts, 0, 255).astype(np.uint8)
-    rates = np.concatenate([pred[trial][:, idx] for trial in trials])
+    if clip['source'] == 'recorded':
+        # trials are not consecutive, so never smooth across their edges
+        values = gaussian_filter1d(gt[:, :, idx].astype(float), SMOOTH_BINS, axis=1)
+    else:
+        values = pred[:, :, idx]
+    low, high = np.percentile(values[other], [5, 99.5], axis=(0, 1))
+    rates = np.concatenate([values[trial] for trial in trials])
     rates = np.clip((rates - low) / (high - low + 1e-9), 0, 1)
-    logger.info(f'{session[:8]} trials {trials}: {int(counts.sum())} spikes, {len(idx)} neurons')
+    logger.info(f'{session[:8]} trials {trials}: {clip["source"]} rates, {len(idx)} neurons')
     return {
         'session': session,
+        'source': clip['source'],
         'trials': trials,
         'n_neurons': len(idx),
-        'n_bins': len(counts),
+        'n_bins': len(rates),
         'trial_bins': gt.shape[1],
         'neurons': idx.tolist(),
-        'counts': base64.b64encode(counts.tobytes()).decode(),
-        'pred': base64.b64encode(np.round(rates * 255).astype(np.uint8).tobytes()).decode(),
+        'rates': base64.b64encode(np.round(rates * 255).astype(np.uint8).tobytes()).decode(),
     }
 
 

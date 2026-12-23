@@ -13,9 +13,8 @@
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var SEG = 0.10;         // seconds per shared camera and cloud frame
-  var NEURAL_URL = 'static/data/teaser_neural.json?v=2';
+  var NEURAL_URL = 'static/data/teaser_neural.json?v=3';
   var WINDOW = 2;         // seconds of activity in view
-  var COL = { bg: '#07080b', ink: '#ececf1' };
 
   var SPIKE_URL = 'static/data/teaser_spikes.json?v=10';
   var VIDEO_URL = 'static/data/teaser_video.json?v=10';
@@ -37,7 +36,7 @@
   var data = null, nF = 0, neural = null;
   var playing = !reduce, cloudClock = 0, orbitClock = 0;
 
-  /* ---------- recorded and predicted activity of the displayed trials ---------- */
+  /* ---------- recorded and predicted firing rates of the displayed trials ---------- */
   function b64(str) {
     var bin = atob(str), out = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -45,8 +44,7 @@
   }
   function unpack(json) {
     ['decode', 'encode'].forEach(function (row) {
-      var clip = json[row];
-      clip.counts = b64(clip.counts); clip.pred = b64(clip.pred);
+      json[row].rates = b64(json[row].rates);
     });
     return json;
   }
@@ -58,23 +56,33 @@
     if (!w || !h || (w === p.W && h === p.H)) return;
     p.W = w; p.H = h; p.strip = null; p.cv.width = Math.round(w * dpr); p.cv.height = Math.round(h * dpr);
   }
-  // one band of rows: spike counts as cells, or predicted rates as a continuous heat strip
-  function drawBand(ctx, clip, values, isRate, W, H) {
-    var n = clip.n_neurons, bins = clip.n_bins, colW = W / bins, rowH = H / n;
-    var gapX = isRate ? 0 : Math.min(dpr, colW * 0.2), gapY = isRate ? 0 : Math.min(dpr, rowH * 0.25);
-    ctx.fillStyle = COL.ink;
+  // jet: dark blue (low) through cyan and yellow to dark red (high)
+  function jet(v) {
+    return [3, 2, 1].map(function (c) {
+      return Math.round(255 * Math.max(0, Math.min(1, 1.5 - Math.abs(4 * v - c))));
+    });
+  }
+  var LUT = [];
+  for (var k = 0; k < 256; k++) LUT.push(jet(k / 255));
+  // firing rates as a heat map, blended over time but never between neurons
+  function drawRates(ctx, clip, W, H) {
+    var n = clip.n_neurons, bins = clip.n_bins;
+    var src = document.createElement('canvas'), sctx = src.getContext('2d');
+    src.width = bins; src.height = n;
+    var img = sctx.createImageData(bins, n);
     for (var b = 0; b < bins; b++) {
       for (var c = 0; c < n; c++) {
-        var v = values[b * n + c];
-        if (!v) continue;
-        ctx.globalAlpha = isRate ? 0.95 * v / 255 : v > 1 ? 1 : 0.62;
-        // whole pixels, so there are no seams between cells
-        var x = Math.round(b * colW), y = Math.round(c * rowH);
-        ctx.fillRect(x, y, Math.max(1, Math.round((b + 1) * colW) - x - gapX),
-          Math.max(1, Math.round((c + 1) * rowH) - y - gapY));
+        var rgb = LUT[clip.rates[b * n + c]], o = 4 * (c * bins + b);
+        img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
       }
     }
-    ctx.globalAlpha = 1;
+    sctx.putImageData(img, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    for (var r = 0; r < n; r++) {
+      // whole pixels, so there are no seams between rows
+      var y = Math.round(r * H / n);
+      ctx.drawImage(src, 0, r, bins, 1, 0, y, W, Math.round((r + 1) * H / n) - y);
+    }
   }
   // the whole loop is drawn once, in device pixels, then scrolled
   function drawStrip(p) {
@@ -82,9 +90,7 @@
     var W = Math.round(p.cv.width * clip.n_bins / (WINDOW * neural.fps));
     var strip = document.createElement('canvas'), ctx = strip.getContext('2d');
     strip.width = W; strip.height = H;
-    ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, W, H);
-    if (p.row === 'decode') drawBand(ctx, clip, clip.counts, false, W, H);
-    else drawBand(ctx, clip, clip.pred, true, W, H);
+    drawRates(ctx, clip, W, H);
     return strip;
   }
   function drawNeural(p) {
