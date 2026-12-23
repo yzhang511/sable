@@ -7,7 +7,7 @@ No build step: edit, commit, push, and Pages redeploys. `.nojekyll` stops Jekyll
 
 ## Files
 
-- `index.html`: the whole page (hero, teaser, highlights, results animation, result tabs, BibTeX).
+- `index.html`: the whole page (hero, teaser, highlights, result tabs with the decode and encode animations, BibTeX).
 - `static/style.css`: all styles (same visual language as the NeuroLens page).
 - `static/cloud.js`: z-buffered point-cloud viewer for the real SABLE reconstructions.
 - `static/site.js`: tabs and charts. Chart numbers are typed in

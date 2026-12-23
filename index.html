@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=10">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=29">
+  <link rel="stylesheet" href="static/style.css?v=30">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -62,18 +62,17 @@
 
 <main class="wrap">
 
-  <!-- Teaser: decoding 3D behavior from neural activity, and encoding neural activity from 3D behavior -->
+  <!-- Teaser: decoding 3D behavior from neural activity -->
   <!-- top video hidden for now; uncomment to restore
-  <section class="teaser" aria-label="Decoding 3D behavior from neural activity, and encoding neural activity from 3D behavior">
+  <section class="teaser" aria-label="Decoding 3D behavior from neural activity">
     <video id="teaser-film" width="1440" height="600" muted loop playsinline controls
-           poster="static/teaser-poster.webp" aria-label="Decoding and encoding 3D mouse behavior" aria-describedby="film-description">
+           poster="static/teaser-poster.webp" aria-label="Decoding 3D mouse behavior from neural activity" aria-describedby="film-description">
       <source src="static/teaser.mp4" type="video/mp4">
       <source src="static/teaser.webm" type="video/webm">
-      <a href="static/teaser.mp4">Download the decoding and encoding video</a>
+      <a href="static/teaser.mp4">Download the decoding video</a>
     </video>
     <p id="film-description" hidden>Recorded neural activity streams as points gradually appear to form a 3D mouse.
-      Two cameras project the cloud into decoded views. For encoding, two recorded views guide the
-      reconstruction of a second mouse, followed by a stream of predicted neural activity.</p>
+      Two cameras project the cloud into left and right decoded views.</p>
   </section>
   -->
 
@@ -100,45 +99,46 @@
   </section>
 
   <section id="demos" class="rise" aria-label="Interactive results">
-    <figure class="loop" id="results-loop">
-      <div class="loop-row loop-decode">
-        <div class="loop-row-head"><h3><b>Decode</b> 3D behavior from neural activity</h3><button type="button" class="loop-play" id="results-loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
-        <div class="loop-grid">
-          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>recorded firing rates</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-spikes" role="img" aria-label="Recorded firing rates of 48 Mouse B neurons during the four decoded trials"></canvas></div></div>
-          <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from spikes</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-dec" role="img" aria-label="Mouse B point cloud decoded from spikes, with its front paws at the wheel"></canvas><span class="stage-status" id="results-loop-status">Loading reconstruction…</span></div></div>
-          <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel">
-            <div class="loop-head"><span>Decoded views</span><small>Left · Right</small></div>
-            <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-decoded"><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Left view rendered from the spike-decoded 3D Gaussians"></div><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Right view rendered from the spike-decoded 3D Gaussians"></div></div></div>
-          </div>
-        </div>
-      </div>
-      <div class="loop-row loop-encode">
-        <div class="loop-row-head"><h3><b>Encode</b> neural activity from 3D behavior</h3></div>
-        <div class="loop-grid">
-          <div class="loop-panel">
-            <div class="loop-head"><span>Original views</span><small>Left · Right</small></div>
-            <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-inputs"><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Left IBL camera frame for this point cloud"></div><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Right IBL camera frame for this point cloud"></div></div></div>
-          </div>
-          <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from video</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas></div></div>
-          <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted from 3D</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-rates" role="img" aria-label="Predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
-        </div>
-      </div>
-    </figure>
     <div class="lab" id="results">
       <div class="tabs" role="tablist" aria-label="Result modules">
         <button type="button" role="tab" id="tab-decoding" aria-selected="true" aria-controls="decoding" data-tab="decoding">01 · Decoding</button>
         <button type="button" role="tab" id="tab-encoding" aria-selected="false" aria-controls="encoding" data-tab="encoding" tabindex="-1">02 · Encoding</button>
       </div>
 
+      <!-- one clock drives the animations in both panels -->
+      <div class="loop" id="results-loop">
       <!-- 01 decoding -->
-      <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding"></div>
+      <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding">
+        <div class="loop-row loop-decode">
+          <div class="loop-row-head"><h3><b>Decode</b> 3D behavior from neural activity</h3><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
+          <div class="loop-grid">
+            <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>recorded firing rates</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-spikes" role="img" aria-label="Recorded firing rates of 48 Mouse B neurons during the four decoded trials"></canvas></div></div>
+            <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from spikes</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-dec" role="img" aria-label="Mouse B point cloud decoded from spikes, with its front paws at the wheel"></canvas><span class="stage-status" id="results-loop-status">Loading reconstruction…</span></div></div>
+            <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="loop-panel">
+              <div class="loop-head"><span>Decoded views</span><small>Left · Right</small></div>
+              <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-decoded"><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Left view rendered from the spike-decoded 3D Gaussians"></div><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Right view rendered from the spike-decoded 3D Gaussians"></div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!-- 02 encoding -->
       <div class="panel" id="encoding" role="tabpanel" aria-labelledby="tab-encoding" hidden>
+        <div class="loop-row loop-encode">
+          <div class="loop-row-head"><h3><b>Encode</b> neural activity from 3D behavior</h3><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
+          <div class="loop-grid">
+            <div class="loop-panel">
+              <div class="loop-head"><span>Original views</span><small>Left · Right</small></div>
+              <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-inputs"><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Left IBL camera frame for this point cloud"></div><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Right IBL camera frame for this point cloud"></div></div></div>
+            </div>
+            <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from video</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas></div></div>
+            <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted from 3D</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-rates" role="img" aria-label="Predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
+          </div>
+        </div>
         <div class="enc-grid">
           <div class="chart-card">
             <h4>Average bits per spike <span class="muted">(2,619 neurons, 5-fold CV)</span></h4>
@@ -150,6 +150,7 @@
             <div class="vbars" id="enc-parts" role="img" aria-label="Bits per spike from whisker-pad and paw features for 3D-tuned and other neurons"></div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   </section>
@@ -183,7 +184,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=26"></script>
-<script src="static/teaser.js?v=66"></script>
+<script src="static/teaser.js?v=67"></script>
 <script src="static/site.js?v=5"></script>
 </body>
 </html>

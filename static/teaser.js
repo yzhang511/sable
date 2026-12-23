@@ -12,13 +12,13 @@
   }
 })();
 
-document.querySelectorAll('figure.loop').forEach(function (fig) {
+document.querySelectorAll('.loop').forEach(function (fig) {
   'use strict';
   function part(name) { return fig.querySelector('#' + fig.id + '-' + name); }
   var Cloud = window.SableCloud;
   if (!Cloud) return;
   var status = part('status');
-  var playBtn = part('play');
+  var playBtns = fig.querySelectorAll('.loop-play');   // one per row, sharing one state
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var SEG = 0.10;         // seconds per shared camera and cloud frame
@@ -231,10 +231,12 @@ document.querySelectorAll('figure.loop').forEach(function (fig) {
   /* ---------- playback ---------- */
   function setPlaying(on) {
     playing = on; fig.classList.toggle('is-paused', !on);
-    playBtn.setAttribute('aria-pressed', on); playBtn.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    playBtns.forEach(function (b) {
+      b.setAttribute('aria-pressed', on); b.setAttribute('aria-label', on ? 'Pause' : 'Play');
+    });
     if (on) kick(); else if (data) drawAll();
   }
-  playBtn.addEventListener('click', function () { setPlaying(!playing); });
+  playBtns.forEach(function (b) { b.addEventListener('click', function () { setPlaying(!playing); }); });
 
   var visible = true, raf = 0, last = null;
   function frame(now) {
@@ -252,7 +254,10 @@ document.querySelectorAll('figure.loop').forEach(function (fig) {
   }
   document.addEventListener('visibilitychange', function () { if (!document.hidden) kick(); });
   if ('ResizeObserver' in window) {
-    new ResizeObserver(function () { if (data) drawAll(); }).observe(fig);
+    // the rows are observed too, so a paused row is drawn when its tab opens
+    var resize = new ResizeObserver(function () { if (data) drawAll(); });
+    resize.observe(fig);
+    fig.querySelectorAll('.loop-row').forEach(function (row) { resize.observe(row); });
   }
 
   // The overlay format is defined in build_teaser_noses.py.

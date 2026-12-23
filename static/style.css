@@ -149,7 +149,9 @@ section { padding-top: clamp(64px, 8vw, 112px); scroll-margin-top: 12px; }
 @media (max-width: 760px) { .contrib-grid { grid-template-columns: 1fr; } }
 
 /* ---------- tabbed lab ---------- */
-.lab { margin-top: clamp(56px, 7vw, 96px); border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
+.lab .loop { display: block; margin: 0; }
+.lab .loop-row + .enc-grid { margin-top: clamp(20px, 2.4vw, 28px); }
+.lab { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
 .tabs { display: flex; gap: 4px; padding: 6px; background: var(--card-2); border-bottom: 1px solid var(--line); overflow-x: auto; }
 .tabs button { border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 0.92rem; padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
 .tabs button:hover { color: var(--fg); }
@@ -182,7 +184,6 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 
 /* ---------- charts ---------- */
 .dec-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-#decoding { min-height: 260px; }
 .enc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
 @media (max-width: 900px) { .enc-grid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .dec-grid { grid-template-columns: 1fr; } }
