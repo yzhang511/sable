@@ -17,16 +17,16 @@
   var WINDOW = 2;         // seconds of activity in view
   var COL = { bg: '#07080b', ink: '#ececf1' };
 
-  var SPIKE_URL = 'static/data/teaser_spikes.json?v=7';
-  var VIDEO_URL = 'static/data/teaser_video.json?v=7';
+  var SPIKE_URL = 'static/data/teaser_spikes.json?v=10';
+  var VIDEO_URL = 'static/data/teaser_video.json?v=10';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
   var ORBIT_PERIOD = 12;
   var PIVOT = [0.02, -0.2, -0.25];   // middle of the mouse, rig and wheel, so the orbit stays centered
-  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 2.7, discrete: true };
+  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 2.5, discrete: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'),
-      Object.assign({}, cloudOpts, { pivot: [0.02, -0.27, -0.2], zoom: 2.6 })),
+      Object.assign({}, cloudOpts, { pivot: [0.02, -0.27, -0.2], zoom: 2.35 })),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
   ];
   var panels = [

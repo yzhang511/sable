@@ -24,6 +24,7 @@ from PIL import Image, ImageDraw
 from scipy.ndimage import (
     gaussian_filter,
     gaussian_filter1d,
+    map_coordinates,
     maximum_filter,
     median_filter,
     minimum_filter,
@@ -48,6 +49,7 @@ CLIPS = {
         'session': '781b35fd-e1f0-4d14-b2bb-95b7263082bb',
         'trials': (47, 4, 45, 27),
         'nose': ((38, 66), (258, 68)),
+        'head_floor': -0.08,
         'head_rows': 85,
         'paw_light': 58,
         'mouse': (
@@ -117,6 +119,7 @@ CLIPS = {
         'session': '4b00df29-3769-43be-bb40-128b1cba6d35',
         'trials': (0, 7, 36, 10),
         'nose': ((48, 89), (291, 96)),
+        'head_floor': -0.08,
         'head_rows': 110,
         'paw_light': 58,
         'mouse': (
@@ -486,6 +489,118 @@ def join_halves(coords, lum, view, region, midline):
     return np.repeat(fill[None], len(coords), axis=0), np.maximum(tones, 16), camera
 
 
+def rebuild_head(coords, lum, region, midline, floor):
+    """Resample the clamped head as one continuous surface through both camera halves.
+
+    The head is described by its distance from a vertical axis as a function of angle and
+    height. A robust smooth fit to the decoded points of both cameras removes the crease and
+    the ragged crown, and even sampling removes the thin strip along the midline.
+
+    Args:
+        coords: Viewer coordinates (frames, points, 3).
+        lum: Luminance, 0 where hidden (frames, points).
+        region: Scene region of each point, 1 for the mouse.
+        midline: Lateral position of the nose.
+        floor: Lowest height of the rebuilt part, above the reach of the paws.
+
+    Returns:
+        Mask of the points that the surface replaces, surface points (frames, new, 3), their
+        luminance and camera index.
+    """
+    axis = np.array([midline, -0.30])
+    points = np.median(coords, axis=0)
+    seen = (region == 1) & ((lum > 0).mean(0) >= 0.7)
+    # the two samplings mix over a band, so the lower border of the head does not show
+    rng = np.random.default_rng(7)
+    replaced = (region == 1) & (points[:, 1] > floor+rng.uniform(-0.06, 0.06, len(points)))
+    use = points[seen & (points[:, 1] > floor-0.12)]
+    offset = use[:, [0, 2]]-axis
+    angle, radius = np.arctan2(offset[:, 0], offset[:, 1]), np.hypot(*offset.T)
+
+    # grid over angle and height with cells of about 0.01 on the surface
+    step_a, step_y = 0.02, 0.01
+    angles = np.arange(-2.4, 2.4, step_a)
+    heights = np.arange(floor-0.12, use[:, 1].max()+0.05, step_y)
+    cell = (np.clip(np.rint((angle-angles[0])/step_a).astype(int), 0, len(angles)-1),
+            np.clip(np.rint((use[:, 1]-heights[0])/step_y).astype(int), 0, len(heights)-1))
+    good = np.ones(len(use))
+    for _ in range(4):
+        fits = []
+        # wide kernels only decide where narrow ones find no points
+        for sigma, trust in ((2.2, 1.0), (6.0, 0.03), (14.0, 0.001)):
+            total, weight = np.zeros((2, len(angles), len(heights)))
+            np.add.at(total, cell, good*radius)
+            np.add.at(weight, cell, good)
+            total, weight = (gaussian_filter(v, sigma, mode='constant') for v in (total, weight))
+            fits.append((trust*total, trust*weight))
+        surface = sum(f[0] for f in fits)/(sum(f[1] for f in fits)+1e-9)
+        good = 1/(1+((radius-surface[cell])/0.025)**2)
+    surface = gaussian_filter(surface, 1.3, mode='nearest')
+
+    # one even outline: smooth the top edge over angle, which closes the crown notch
+    count = np.zeros((len(angles), len(heights)))
+    np.add.at(count, cell, 1)
+    dense = gaussian_filter(count, 2.0, mode='constant') > 0.12
+    filled = dense.any(1)
+    top = np.where(filled, len(heights)-1-dense[:, ::-1].argmax(1), 0).astype(float)
+    top = np.interp(angles, angles[filled], top[filled])
+    top = gaussian_filter1d(median_filter(top, 25, mode='nearest'), 5, mode='nearest')
+    span = np.flatnonzero(filled)
+
+    # spread samples evenly by dart throwing over the surface area
+    ia = rng.uniform(span[0], span[-1], 240000)
+    iy = rng.uniform((floor-0.06-heights[0])/step_y, len(heights)-1, len(ia))
+    column = np.rint(ia).astype(int)
+    inside = iy < top[column]
+    # keep open areas open, except across the face where the halves meet
+    closed = gaussian_filter(count, 5.0, mode='constant') > 0.05
+    front = np.abs(angles[column]) < 0.6
+    inside &= front | closed[column, np.rint(iy).astype(int)]
+    ia, iy = ia[inside], iy[inside]
+    a = angles[0]+ia*step_a
+    dist = map_coordinates(surface, [ia, iy], order=1, mode='nearest')
+    new = np.column_stack((axis[0]+dist*np.sin(a), heights[0]+iy*step_y, axis[1]+dist*np.cos(a)))
+    tree = cKDTree(new)
+    alive = np.ones(len(new), bool)
+    for i, near in enumerate(tree.query_ball_point(new, 0.0095)):
+        if alive[i]:
+            alive[near] = False
+            alive[i] = True
+    alive &= new[:, 1] > floor+rng.uniform(-0.06, 0.06, len(new))
+    new, ia, iy, a = new[alive], ia[alive], iy[alive], a[alive]
+
+    # surface normals give the face its roundness under a soft light from above the nose
+    slope_a, slope_y = np.gradient(surface, step_a, step_y)
+    slope_a, slope_y, dist = (map_coordinates(v, [ia, iy], order=1, mode='nearest')
+                              for v in (slope_a, slope_y, surface))
+    out = np.column_stack((np.sin(a), np.zeros(len(a)), np.cos(a)))
+    along = np.column_stack((np.cos(a), np.zeros(len(a)), -np.sin(a)))
+    normal = out-along*(slope_a/dist)[:, None]-np.array([0, 1, 0])*slope_y[:, None]
+    normal /= np.linalg.norm(normal, axis=1, keepdims=True)
+    light = np.array([0, 0.5, 0.87])
+    shade = 0.62+0.5*np.clip(normal @ light, 0, 1)
+    fade = np.clip((new[:, 1]-floor)/0.12, 0, 1)
+    shade = 1+(shade-1)*fade
+
+    # tone from the decoded points of the same frame, blended more widely at the midline
+    width = 0.007+0.027*np.exp(-((new[:, 0]-midline)/0.05)**2)
+    tones = np.zeros((len(coords), len(new)))
+    for t, level in enumerate(lum):
+        real = np.flatnonzero((region == 1) & (level > 0))
+        distance, nearest = cKDTree(coords[t, real]).query(new, 24)
+        weight = np.exp(-0.5*((distance-distance[:, :1])/width[:, None])**2)
+        tones[t] = (weight*level[real][nearest]).sum(1)/weight.sum(1)
+    # bring out local detail such as the eyes, which the point spacing washes out
+    distance, nearest = cKDTree(new).query(new, 120)
+    weight = np.exp(-0.5*(distance/0.05)**2)
+    around = (weight*tones[:, nearest]).sum(-1)/weight.sum(-1)
+    tones = around+(tones-around)*(1+0.9*fade)
+    print('head', int(replaced.sum()), 'decoded points resampled as', len(new))
+    camera = (new[:, 0] < midline).astype(int)
+    tones = np.clip(tones*shade, 16, 255)
+    return replaced, np.repeat(new[None], len(coords), axis=0), tones, camera
+
+
 def pack(name, clip):
     """Clean and sample both decoded views, then quantize them for cloud.js."""
     out = Path(__file__).resolve().parents[1] / 'static'
@@ -504,7 +619,7 @@ def pack(name, clip):
     # one random pixel per cell avoids visible scan lines
     rng = np.random.default_rng(12)
     grids = []
-    for step in (3, 4):
+    for step in (3, 4, 2):
         cells = np.arange(0, 320-step, step)
         row, col = np.meshgrid(cells, cells, indexing='ij')
         grid = np.zeros((2, 320, 320), bool)
@@ -512,7 +627,10 @@ def pack(name, clip):
             grid[side, row+rng.integers(step, size=row.shape),
                  col+rng.integers(step, size=col.shape)] = True
         grids.append(grid)
-    keep = np.where(labels == 1, *grids) & (labels > 0) & (labels < 4) & (valid.mean(0) >= 0.7)
+    # the chest and paws keep their decoded points, so sample them finely to match the head
+    body = (labels == 1) & (np.arange(320)[None, :, None] >= clip['head_rows'])
+    keep = np.where(labels == 1, grids[0], grids[1])
+    keep = np.where(body, grids[2], keep) & (labels > 0) & (labels < 4) & (valid.mean(0) >= 0.7)
     idx = np.flatnonzero(keep)
     region = labels.ravel()[idx]
     lum = images.reshape(n_frames, -1)[:, idx].astype(float)
@@ -556,6 +674,12 @@ def pack(name, clip):
     lum = np.concatenate([lum, fill_lum.astype('u1')], axis=1)
     view = np.concatenate([view, fill_view.astype('u1')])
     region = np.concatenate([region, np.ones(len(fill_view), int)])
+    replaced, head, head_lum, head_view = rebuild_head(coords, lum, region, midline,
+                                                       clip['head_floor'])
+    coords = np.concatenate([coords[:, ~replaced], head], axis=1)
+    lum = np.concatenate([lum[:, ~replaced], head_lum.astype('u1')], axis=1)
+    view = np.concatenate([view[~replaced], head_view.astype('u1')])
+    region = np.concatenate([region[~replaced], np.ones(len(head_view), int)])
     order = np.argsort(region, kind='stable')
     coords, lum, view, region = coords[:, order], lum[:, order], view[order], region[order]
 
@@ -579,7 +703,7 @@ def pack(name, clip):
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session=name.replace('_', '-'), source_session=clip['session'],
-                file=f'static/data/{name}.bin', version=7, n_points=len(view),
+                file=f'static/data/{name}.bin', version=10, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / f'data/{name}.bin').write_bytes(blob)
