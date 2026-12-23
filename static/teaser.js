@@ -5,14 +5,10 @@
  */
 (function () {
   'use strict';
-  var original = document.getElementById('loop');
-  var slot = document.getElementById('results-teaser');
-  if (!original) return;
-  if (slot) {
-    var copy = original.cloneNode(true);
-    copy.id = 'results-loop';
-    copy.querySelectorAll('[id]').forEach(function (el) { el.id = 'results-' + el.id; });
-    slot.replaceWith(copy);
+  var film = document.getElementById('teaser-film');
+  if (film && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    film.muted = true;
+    film.play().catch(function () { /* The native controls allow manual playback. */ });
   }
 })();
 

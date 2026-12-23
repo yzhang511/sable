@@ -1,4 +1,4 @@
-/* SABLE project page: tabs, reconstruction demos, result charts, model diagram, BibTeX copy.
+/* SABLE project page: tabs, result charts, model diagram, BibTeX copy.
  * Chart numbers are typed in from the paper (arXiv:2609.36217): Fig. 3B / Table 5 (decoding),
  * Fig. 4B-E (encoding). Edit the arrays below to change them.
  */
@@ -51,10 +51,11 @@
   all('.contrib').forEach(function (b) {
     b.addEventListener('click', function () {
       openTab(b.dataset.open);
-      $('demos').scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth' });
+      // offsetTop ignores the .rise slide-in transform, so the tabs land at the top even before it has run
+      var sec = $('demos'), top = sec.getBoundingClientRect().top + window.scrollY + $('results').offsetTop - sec.offsetTop;
+      window.scrollTo({ top: top - 16, behavior: reduced.matches ? 'auto' : 'smooth' });
     });
   });
-  all('.contrib')[0].classList.add('is-current');
 
   function segGroup(root, attr, cb) {
     var btns = all('[data-' + attr + ']', root);
@@ -65,89 +66,6 @@
       });
     });
   }
-
-  /* ---------- reconstructions (real data) ---------- */
-  var Cloud = window.SableCloud;
-  var recon = new Cloud.View($('recon-cloud'), { showCams: true, yaw: 0.45, pitch: 0.14, zoom: 1.0 });
-  var manifest = null, sessions = [], cur = 0, frame = 0, playing = false, lastStep = 0;
-
-  function setStatus(id, text) { var el = $(id); el.textContent = text || ''; el.hidden = !text; }
-
-  function showInputs(prefix, meta, idx) {
-    var f = meta.frames[idx];
-    $(prefix + '-left').src = f.left; $(prefix + '-right').src = f.right;
-  }
-
-  // preload the input frames so frame stepping never flashes
-  function preload(meta) { meta.frames.forEach(function (f) { new Image().src = f.left; new Image().src = f.right; }); }
-
-  Cloud.load().then(function (m) {
-    manifest = m;
-    var seg = $('mouse-seg');
-    m.sessions.forEach(function (s, i) {
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'seg-btn' + (i ? '' : ' is-active');
-      b.dataset.mouse = i; b.setAttribute('aria-pressed', !i);
-      b.textContent = s.label;
-      b.title = 'IBL session ' + s.session.slice(0, 8);
-      seg.appendChild(b);
-    });
-    segGroup(seg, 'mouse', function (v) { selectMouse(+v); });
-    $('recon-frame').max = m.sessions[0].frames.length - 1;
-    return Cloud.loadSession(m.sessions[0]);
-  }).then(function (data) {
-    sessions[0] = data;
-    preload(data.meta);
-    recon.setSession(data, 0);
-    showInputs('recon', data.meta, 0);
-    setStatus('recon-status');
-  }).catch(function (err) {
-    console.error(err);
-    setStatus('recon-status', 'Could not load the reconstruction.');
-  });
-
-  function selectMouse(i) {
-    cur = i;
-    var go = function (data) {
-      sessions[i] = data; preload(data.meta);
-      frame = Math.min(frame, data.frames.length - 1);
-      recon.setSession(data, frame);
-      showInputs('recon', data.meta, frame);
-      setStatus('recon-status');
-      updateFrameOut();
-    };
-    if (sessions[i]) go(sessions[i]);
-    else {
-      setStatus('recon-status', 'Loading…');
-      Cloud.loadSession(manifest.sessions[i]).then(go).catch(function () { setStatus('recon-status', 'Could not load this mouse.'); });
-    }
-  }
-  function updateFrameOut() {
-    var n = sessions[cur] ? sessions[cur].frames.length : 10;
-    $('recon-frame').value = frame;
-    $('recon-frame-out').value = (frame + 1) + ' / ' + n;
-  }
-  function setFrame(k) {
-    if (!sessions[cur]) return;
-    frame = k; recon.setFrame(k); showInputs('recon', sessions[cur].meta, k); updateFrameOut();
-  }
-  $('recon-frame').addEventListener('input', function () { setFrame(+this.value); });
-  function setPlay(on) {
-    playing = on;
-    $('recon-play').textContent = on ? 'Pause' : 'Play';
-    $('recon-play').setAttribute('aria-pressed', on);
-  }
-  $('recon-play').addEventListener('click', function () { setPlay(!playing); lastStep = 0; });
-  setInterval(function () {
-    if (!playing || !sessions[cur] || $('recon').hidden) return;
-    setFrame((frame + 1) % sessions[cur].frames.length);
-  }, 1400);
-  segGroup($('recon'), 'color', function (v) { recon.set('colorMode', v); });
-  $('show-cams').addEventListener('change', function () { recon.set('showCams', this.checked); });
-  $('recon-reset').addEventListener('click', function () { recon.resetView(); });
-  onTab.recon = function () { recon.dirty = true; recon._kick(); };
-  onTab.decoding = function () { setPlay(false); };
-  onTab.encoding = function () { setPlay(false); };
 
   /* ---------- charts ---------- */
   // decoding (Fig. 3B; SE from Table 5; session average from Table 4)
@@ -256,8 +174,9 @@
   }
 
   var drawn = {};
-  onTab.decoding = (function (prev) { return function () { prev(); if (!drawn.dec) { drawn.dec = 1; drawDec('psnr'); } }; })(onTab.decoding);
-  onTab.encoding = (function (prev) { return function () { prev(); if (!drawn.enc) { drawn.enc = 1; drawEnc(); drawSessions(); drawParts(); } }; })(onTab.encoding);
+  onTab.decoding = function () { if (!drawn.dec) { drawn.dec = 1; drawDec('psnr'); } };
+  onTab.encoding = function () { if (!drawn.enc) { drawn.enc = 1; drawEnc(); drawSessions(); drawParts(); } };
+  openTab('decoding');
   window.addEventListener('resize', function () {
     if (drawn.dec) drawDec(all('[data-metric].is-active')[0].dataset.metric);
     if (drawn.enc) drawEnc();

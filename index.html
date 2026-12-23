@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=10">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=26">
+  <link rel="stylesheet" href="static/style.css?v=28">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -64,17 +64,51 @@
 
   <!-- Teaser: decoding 3D behavior from neural activity, and encoding neural activity from 3D behavior -->
   <section class="teaser" aria-label="Decoding 3D behavior from neural activity, and encoding neural activity from 3D behavior">
-    <figure class="loop" id="loop">
+    <video id="teaser-film" width="1440" height="600" muted loop playsinline controls
+           poster="static/teaser-poster.webp" aria-label="Decoding and encoding 3D mouse behavior" aria-describedby="film-description">
+      <source src="static/teaser.mp4" type="video/mp4">
+      <source src="static/teaser.webm" type="video/webm">
+      <a href="static/teaser.mp4">Download the decoding and encoding video</a>
+    </video>
+    <p id="film-description" hidden>Recorded neural activity streams as scattered points assemble into a mouse.
+      Two cameras project the cloud into decoded views. For encoding, two recorded views guide the
+      reconstruction of a second mouse, followed by a stream of predicted neural activity.</p>
+  </section>
+
+  <section class="insight" aria-label="Key idea">
+    <p>Neuroscience rigs often film with two cameras that barely overlap</p>
+    <p>SABLE recovers 3D behavior from those two views, then links it to neurons</p>
+  </section>
+
+  <section id="contributions" class="rise" aria-label="Decoding and encoding highlights">
+    <div class="contrib-grid">
+      <button type="button" class="contrib" data-open="decoding">
+        <span class="contrib-num">01</span>
+        <strong>Decode 3D behavior from spikes</strong>
+        <span class="contrib-stat">22.35 dB <em>vs 21.66 BEAST</em></span>
+        <small>Video frames and 3D point clouds decoded from Neuropixels recordings. To our knowledge, this is the first 3D behavior decoded from intracortical activity.</small>
+      </button>
+      <button type="button" class="contrib" data-open="encoding">
+        <span class="contrib-num">02</span>
+        <strong>Find 3D-tuned neurons</strong>
+        <span class="contrib-stat">0.182 bits/spike <em>vs 0.153 DINOv3</em></span>
+        <small>Across 2,619 neurons, 3D embeddings predict neural activity better than 2D features. Some neurons are better explained by 3D structure.</small>
+      </button>
+    </div>
+  </section>
+
+  <section id="demos" class="rise" aria-label="Interactive results">
+    <figure class="loop" id="results-loop">
       <div class="loop-row loop-decode">
-        <div class="loop-row-head"><h3><b>Decode</b> 3D behavior from neural activity</h3><button type="button" class="loop-play" id="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
+        <div class="loop-row-head"><h3><b>Decode</b> 3D behavior from neural activity</h3><button type="button" class="loop-play" id="results-loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
         <div class="loop-grid">
-          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>recorded firing rates</small></div><div class="loop-stage loop-neural"><canvas id="loop-spikes" role="img" aria-label="Recorded firing rates of 48 Mouse B neurons during the four decoded trials"></canvas></div></div>
+          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>recorded firing rates</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-spikes" role="img" aria-label="Recorded firing rates of 48 Mouse B neurons during the four decoded trials"></canvas></div></div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from spikes</small></div><div class="loop-stage cloud-bg"><canvas id="loop-cloud-dec" role="img" aria-label="Mouse B point cloud decoded from spikes, with its front paws at the wheel"></canvas><span class="stage-status" id="loop-status">Loading reconstruction…</span></div></div>
+          <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from spikes</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-dec" role="img" aria-label="Mouse B point cloud decoded from spikes, with its front paws at the wheel"></canvas><span class="stage-status" id="results-loop-status">Loading reconstruction…</span></div></div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
           <div class="loop-panel">
             <div class="loop-head"><span>Decoded views</span><small>Left · Right</small></div>
-            <div class="loop-stage loop-cameras"><div class="loop-pair" id="loop-decoded"><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Left view rendered from the spike-decoded 3D Gaussians"></div><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Right view rendered from the spike-decoded 3D Gaussians"></div></div></div>
+            <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-decoded"><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Left view rendered from the spike-decoded 3D Gaussians"></div><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Right view rendered from the spike-decoded 3D Gaussians"></div></div></div>
           </div>
         </div>
       </div>
@@ -83,105 +117,23 @@
         <div class="loop-grid">
           <div class="loop-panel">
             <div class="loop-head"><span>Original views</span><small>Left · Right</small></div>
-            <div class="loop-stage loop-cameras"><div class="loop-pair" id="loop-inputs"><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Left IBL camera frame for this point cloud"></div><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Right IBL camera frame for this point cloud"></div></div></div>
+            <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-inputs"><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Left IBL camera frame for this point cloud"></div><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Right IBL camera frame for this point cloud"></div></div></div>
           </div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from video</small></div><div class="loop-stage cloud-bg"><canvas id="loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas></div></div>
+          <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from video</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas></div></div>
           <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted from 3D</small></div><div class="loop-stage loop-neural"><canvas id="loop-rates" role="img" aria-label="Predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
+          <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted from 3D</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-rates" role="img" aria-label="Predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
         </div>
       </div>
     </figure>
-  </section>
-
-  <section class="insight" aria-label="Key idea">
-    <p>Neuroscience rigs often film with two cameras that barely overlap</p>
-    <p>SABLE recovers 3D behavior from those two views, then links it to neurons</p>
-  </section>
-
-  <section id="contributions" class="rise" aria-labelledby="contrib-title">
-    <div class="sec-head">
-      <h2 id="contrib-title">Major contributions</h2>
-      <p>SABLE (<b>S</b>parse-view <b>A</b>nimal <b>B</b>ehavior <b>L</b>atent <b>E</b>mbeddings) adds geometric priors from monocular depth and pose keypoints to a self-supervised multi-view transformer. The learned 3D embeddings then serve as a behavioral representation for neuroscience.</p>
-    </div>
-    <div class="contrib-grid">
-      <button type="button" class="contrib" data-open="recon">
-        <span class="contrib-num">01</span>
-        <strong>3D behavior from two views</strong>
-        <span class="contrib-stat">No 3D labels</span>
-        <small>Coherent 3D mice where VGGT, Depth Anything 3 and E-RayZer collapse or flatten. Generalizes zero-shot to unseen animals.</small>
-      </button>
-      <button type="button" class="contrib" data-open="decoding">
-        <span class="contrib-num">02</span>
-        <strong>Decode 3D behavior from spikes</strong>
-        <span class="contrib-stat">22.35 dB <em>vs 21.66 BEAST</em></span>
-        <small>Video frames and 3D point clouds decoded from Neuropixels recordings. To our knowledge, this is the first 3D behavior decoded from intracortical activity.</small>
-      </button>
-      <button type="button" class="contrib" data-open="encoding">
-        <span class="contrib-num">03</span>
-        <strong>Find 3D-tuned neurons</strong>
-        <span class="contrib-stat">0.182 bits/spike <em>vs 0.153 DINOv3</em></span>
-        <small>Across 2,619 neurons, 3D embeddings predict neural activity better than 2D features. Some neurons are better explained by 3D structure.</small>
-      </button>
-    </div>
-  </section>
-
-  <section id="demos" class="rise" aria-labelledby="demos-title">
-    <div class="sec-head">
-      <h2 id="demos-title">Explore the results</h2>
-      <p>The reconstructions are real model outputs on held-out IBL sessions. The charts use the numbers reported in the paper.</p>
-    </div>
-    <div id="results-teaser"></div>
-    <div class="lab">
+    <div class="lab" id="results">
       <div class="tabs" role="tablist" aria-label="Result modules">
-        <button type="button" role="tab" id="tab-recon" aria-selected="true" aria-controls="recon" data-tab="recon">01 · 3D reconstruction</button>
-        <button type="button" role="tab" id="tab-decoding" aria-selected="false" aria-controls="decoding" data-tab="decoding" tabindex="-1">02 · Decoding</button>
-        <button type="button" role="tab" id="tab-encoding" aria-selected="false" aria-controls="encoding" data-tab="encoding" tabindex="-1">03 · Encoding</button>
+        <button type="button" role="tab" id="tab-decoding" aria-selected="true" aria-controls="decoding" data-tab="decoding">01 · Decoding</button>
+        <button type="button" role="tab" id="tab-encoding" aria-selected="false" aria-controls="encoding" data-tab="encoding" tabindex="-1">02 · Encoding</button>
       </div>
 
-      <!-- 01 reconstruction -->
-      <div class="panel" id="recon" role="tabpanel" aria-labelledby="tab-recon">
-        <div class="panel-head">
-          <h3>Zero-shot 3D reconstruction from two views</h3>
-          <p>Pick a held-out mouse and a moment. SABLE predicts one 3D Gaussian per pixel of each view, plus both camera poses.</p>
-        </div>
-        <div class="controls">
-          <div class="seg" role="group" aria-label="Held-out mouse" id="mouse-seg"></div>
-          <div class="control">
-            <button type="button" class="action" id="recon-play" aria-pressed="false">Play</button>
-            <label for="recon-frame">Moment</label>
-            <input id="recon-frame" type="range" min="0" max="9" value="0" step="1">
-            <output id="recon-frame-out" for="recon-frame">1 / 10</output>
-          </div>
-          <div class="seg" role="group" aria-label="Point color">
-            <button type="button" class="seg-btn is-active" data-color="appearance" aria-pressed="true">Appearance</button>
-            <button type="button" class="seg-btn" data-color="camera" aria-pressed="false">By camera</button>
-          </div>
-          <label class="check"><input type="checkbox" id="show-cams" checked> Cameras</label>
-          <button type="button" class="ghost" id="recon-reset">Reset view</button>
-        </div>
-        <div class="recon-grid">
-          <div class="recon-inputs">
-            <div class="cam-tile"><img id="recon-left" alt="Left camera input frame" width="320" height="320"><span class="cam-tag cam-l">Left camera</span></div>
-            <div class="cam-tile"><img id="recon-right" alt="Right camera input frame" width="320" height="320"><span class="cam-tag cam-r">Right camera</span></div>
-          </div>
-          <div class="recon-stage">
-            <canvas id="recon-cloud" tabindex="0" aria-label="Interactive SABLE point cloud. Drag or use arrow keys to rotate; double-click to reset."></canvas>
-            <span class="stage-tag">Drag to rotate · double-click to reset</span>
-            <span class="stage-status" id="recon-status">Loading…</span>
-          </div>
-        </div>
-        <p class="note">Both mice were held out of pretraining, which used 7 other IBL sessions. Each cloud shows every second pixel and hides near-black background. In "By camera" mode, lavender points come from the left view and amber points from the right. The two views overlap only around the nose, forepaws and wheel.</p>
-
-        <h4 class="group-title">Same two views, other 3D models</h4>
-        <figure class="paper-fig light">
-          <img src="static/images/paper/fig1_baselines.jpg" alt="Paper Figure 1: point clouds from DA3, VGGT, E-RayZer zero-shot and fine-tuned, SABLE without geometric loss, and SABLE, on two IBL views" loading="lazy">
-        </figure>
-        <p class="note">From Figure 1 of the paper. DA3 makes plausible per-view clouds but misaligns the cameras. VGGT and zero-shot E-RayZer collapse to a single-view 2D shortcut. Fine-tuned E-RayZer overlaps and flattens. Without its geometric loss, SABLE also degenerates.</p>
-      </div>
-
-      <!-- 02 decoding -->
-      <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding" hidden>
+      <!-- 01 decoding -->
+      <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding">
         <div class="panel-head">
           <h3>From neural activity to 3D behavior</h3>
           <p>A temporal convolutional network predicts each model's (PCA-compressed) video embedding from spikes. The frozen decoder then renders the predicted embedding back into frames. SABLE's decoder also returns a 3D point cloud.</p>
@@ -211,7 +163,7 @@
         <p class="note">From Figure 3 of the paper. The data are 2,619 units from 6 Neuropixels insertions in 3 held-out mice, and 1,200 one-second trials binned at 60 Hz. Larger baselines (ResNet-152, ViT-L) do not close the gap. Decoding with SABLE also beats a session-average image (p &lt; 10<sup>−4</sup>), so the decoder recovers frame-specific behavior rather than only the average appearance.</p>
       </div>
 
-      <!-- 03 encoding -->
+      <!-- 02 encoding -->
       <div class="panel" id="encoding" role="tabpanel" aria-labelledby="tab-encoding" hidden>
         <div class="panel-head">
           <h3>What 3D structure adds to predicting neurons</h3>
@@ -247,23 +199,6 @@
     </div>
   </section>
 
-  <section id="cheese3d" class="rise" aria-labelledby="cheese-title">
-    <div class="sec-head">
-      <h2 id="cheese-title">Beyond IBL: Cheese3D</h2>
-      <p>TODO: show that SABLE generalizes to a second dataset (Cheese3D, Daruwalla et al., 2026).</p>
-    </div>
-    <div class="todo-card">
-      <span class="todo-tag">TODO</span>
-      <p>This section is a placeholder. Content to add:</p>
-      <ul>
-        <li>Cheese3D camera setup (six views; SABLE sees only top-left and top-right)</li>
-        <li>Held-out top-center novel-view synthesis: figure + PSNR/SSIM vs E-RayZer</li>
-        <li>Zero-shot 3D reconstructions vs DA3, VGGT, E-RayZer</li>
-        <li>Neural encoding on brainstem neurons (bits/spike)</li>
-      </ul>
-    </div>
-  </section>
-
   <section id="bibtex" class="band rise">
     <div class="sec-head">
       <h2>Cite our work</h2>
@@ -293,7 +228,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=26"></script>
-<script src="static/teaser.js?v=65"></script>
-<script src="static/site.js?v=3"></script>
+<script src="static/teaser.js?v=66"></script>
+<script src="static/site.js?v=4"></script>
 </body>
 </html>
