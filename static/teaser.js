@@ -16,7 +16,7 @@
   var NEURAL_URL = 'static/data/teaser_neural.json?v=3';
   var WINDOW = 2;         // seconds of activity in view
   var AXIS = 20;          // room for the axis lines and labels, in CSS pixels
-  var TRIAL_GAP = 8;      // empty space between trials, in CSS pixels
+  var TRIAL_GAP = 20;     // empty space between trials, in CSS pixels
 
   var SPIKE_URL = 'static/data/teaser_spikes.json?v=10';
   var VIDEO_URL = 'static/data/teaser_video.json?v=10';
