@@ -56,14 +56,16 @@
     if (!w || !h || (w === p.W && h === p.H)) return;
     p.W = w; p.H = h; p.strip = null; p.cv.width = Math.round(w * dpr); p.cv.height = Math.round(h * dpr);
   }
-  // jet: dark blue (low) through cyan and yellow to dark red (high)
-  function jet(v) {
-    return [3, 2, 1].map(function (c) {
-      return Math.round(255 * Math.max(0, Math.min(1, 1.5 - Math.abs(4 * v - c))));
-    });
-  }
+  // magma: near black (low) through purple and coral to cream (high)
+  var MAGMA = [[0, 0, 4], [28, 16, 68], [79, 18, 123], [129, 37, 129], [181, 54, 122],
+    [229, 80, 100], [251, 135, 97], [254, 194, 135], [252, 253, 191]];
   var LUT = [];
-  for (var k = 0; k < 256; k++) LUT.push(jet(k / 255));
+  for (var k = 0; k < 256; k++) {
+    var pos = k / 255 * (MAGMA.length - 1), i0 = Math.min(MAGMA.length - 2, Math.floor(pos));
+    LUT.push(MAGMA[i0].map(function (v, j) {
+      return Math.round(v + (pos - i0) * (MAGMA[i0 + 1][j] - v));
+    }));
+  }
   // firing rates as a heat map, blended over time but never between neurons
   function drawRates(ctx, clip, W, H) {
     var n = clip.n_neurons, bins = clip.n_bins;
