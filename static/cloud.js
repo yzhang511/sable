@@ -299,6 +299,14 @@
         var gray = Math.round(Math.max(42, Math.min(238, 62 + 1.55 * l + 85 * z2)));
         var rig = i >= this.data.meta.rig_start && i < this.data.meta.wheel_start;
         var wheel = i >= this.data.meta.wheel_start;
+        // Feather the treatment below the chin and towards the profile views.
+        var face = rig || wheel ? 0 : Math.max(0, cy) *
+          Math.max(0, Math.min(1, (cur[3*i+1]+0.18)/0.13));
+        if (face) {
+          // Compress highlights so texture survives in the directly lit fur.
+          var fur = 30 + 184*l/(l+68) + 24*z2;
+          gray += face*(fur-gray);
+        }
         if (rig) {
           // Fade the far support in profile so it does not cut across the face.
           var farSide = Math.max(0, view[i] ? -sy : sy);
@@ -309,7 +317,7 @@
         // Distribute each dot over the pixels it actually covers. A moving
         // point then slides between pixels instead of snapping to the grid.
         if (this.fade) gray *= this.fade[i];
-        var radius = (rig ? 0.69 : 0.58) * dpr;
+        var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr;
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
           var wy = Math.min(1, radius + 0.5 - Math.abs(ry + 0.5 - py));
@@ -318,9 +326,14 @@
             var wx = Math.min(1, radius + 0.5 - Math.abs(rx + 0.5 - px));
             var index = ry * w + rx;
             var intensity = Math.round(gray * wx * wy);
-            if (intensity > (pix[index] & 255)) {
+            // Within the face, keep opaque foreground samples in front of
+            // distant ones. Adjacent samples on one surface share coverage.
+            var faceLayer = face > 0.45 && (pix[index] & 1024);
+            if (faceLayer && d > zbuf[index]+0.045) continue;
+            if (intensity > (pix[index] & 255) ||
+                (faceLayer && d < zbuf[index]-0.045 && wx*wy > 0.52)) {
               // Keep coverage independent of hue until the shading pass.
-              pix[index] = intensity | (rig ? 256 : wheel ? 512 : 0);
+              pix[index] = intensity | (rig ? 256 : wheel ? 512 : face > 0.45 ? 1024 : 0);
               zbuf[index] = d;
             }
           }

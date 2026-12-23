@@ -704,6 +704,34 @@ def bridge_face(coords, lum, view, region):
             np.insert(view, i, sides), np.insert(region, i, np.ones(len(added), int)))
 
 
+def balance_muzzle(coords, lum, view, region):
+    """Match broad exposure differences across the fixed muzzle."""
+    points = coords[0]
+    x, y, z = points.T
+    fixed = (region == 1) & (coords == points).all((0, 2)) & (lum >= 16).all(0)
+    upper = fixed & (y > .1) & (y < .35)
+    mid = (x[upper & (view == 0)].min()+x[upper & (view == 1)].max())/2
+    band = fixed & (abs(x-mid) < .15) & (y > -.13) & (z > -.08)
+    ids = np.flatnonzero(band)
+    xy = points[ids, :2]
+    mirrored = xy.copy()
+    mirrored[:, 0] = 2*mid - xy[:, 0]
+    tree = cKDTree(xy)
+    typical = np.median(lum[:, ids], axis=0)
+
+    def local_level(locations):
+        distance, near = tree.query(locations, k=32)
+        weight = np.exp(-.5*(distance/.03)**2)
+        return (weight*typical[near]).sum(1)/weight.sum(1)
+
+    # Taper at the rim and where the opposite cheek has no matching samples.
+    taper = np.clip((.15-abs(x[ids]-mid))/.065, 0, 1)
+    taper *= np.clip((y[ids]+.13)/.08, 0, 1)
+    taper *= np.clip(1-tree.query(mirrored)[0]/.035, 0, 1)
+    offset = taper*np.clip((local_level(mirrored)-local_level(xy))*.45, -18, 18)
+    lum[:, ids] = np.clip(np.rint(lum[:, ids]+offset), 16, 255)
+
+
 def pack(name, clip):
     """Clean and sample both decoded views, then quantize them for cloud.js."""
     out = Path(__file__).resolve().parents[1] / 'static'
@@ -797,6 +825,7 @@ def pack(name, clip):
     scale = float(np.abs(coords).max()/32767)
     coords, lum, view, region = bridge_crown(name, coords, lum, view, region)
     coords, lum, view, region = bridge_face(coords, lum, view, region)
+    balance_muzzle(coords, lum, view, region)
     blob = bytearray(view.tobytes())
     blob.extend(bytes(-len(blob) % 4))
     rows = []
@@ -808,7 +837,7 @@ def pack(name, clip):
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session=name.replace('_', '-'), source_session=clip['session'],
-                file=f'static/data/{name}.bin', version=14, n_points=len(view),
+                file=f'static/data/{name}.bin', version=15, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / f'data/{name}.bin').write_bytes(blob)
