@@ -1,6 +1,6 @@
 /* The decoding row shows Mouse B and the encoding row Mouse A. Each row joins four held-out
  * one-second trials and plays them forward in real time. One clock drives the cloud, the camera
- * strip and the scrolling activity, where a pulsing line marks the current moment. The activity is
+ * strip and the scrolling activity, where a glowing front at the right edge is the current moment. The activity is
  * exported by tools/build_teaser_neural.py: 48 neurons per row, in 60 Hz bins.
  */
 (function () {
@@ -17,7 +17,7 @@
   var WINDOW = 2;         // seconds of activity in view
   // equal margins on opposite sides center the heat map; the axis labels sit inside them
   var PAD_X = 32, PAD_Y = 20;   // CSS pixels
-  var NOW = 0.5;          // where the current moment sits across the heat map
+  var FLASH = 0.3;        // seconds that new activity stays lit behind the front
   var LABEL = 11;         // distance from an axis line to the middle of its label, in CSS pixels
   var TRIAL_GAP = 20;     // empty space between trials, in CSS pixels
 
@@ -72,7 +72,8 @@
     }));
   }
   // firing rates as a heat map, blended over time but never between neurons
-  function drawRates(ctx, clip, W, H) {
+  // with glow, white that is more opaque the higher the rate, for the flash at the front
+  function drawRates(ctx, clip, W, H, glow) {
     var n = clip.n_neurons, bins = clip.n_bins, len = clip.trial_bins;
     var gap = Math.round(TRIAL_GAP * dpr / 2);
     ctx.imageSmoothingEnabled = true;
@@ -83,8 +84,9 @@
       var img = sctx.createImageData(len, n);
       for (var b = 0; b < len; b++) {
         for (var c = 0; c < n; c++) {
-          var rgb = LUT[clip.rates[(t * len + b) * n + c]], o = 4 * (c * len + b);
-          img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = 255;
+          var v = clip.rates[(t * len + b) * n + c], o = 4 * (c * len + b);
+          var rgb = glow ? [255, 255, 255] : LUT[v];
+          img.data[o] = rgb[0]; img.data[o + 1] = rgb[1]; img.data[o + 2] = rgb[2]; img.data[o + 3] = glow ? v * v / 255 : 255;
         }
       }
       sctx.putImageData(img, 0, 0);
@@ -98,10 +100,10 @@
     }
   }
   // the whole loop is drawn once, in device pixels, then scrolled
-  function drawStrip(p, plotW, plotH) {
+  function drawStrip(p, plotW, plotH, glow) {
     var clip = neural[p.row], strip = document.createElement('canvas');
     strip.width = Math.round(plotW * clip.n_bins / (WINDOW * neural.fps)); strip.height = plotH;
-    drawRates(strip.getContext('2d'), clip, strip.width, plotH);
+    drawRates(strip.getContext('2d'), clip, strip.width, plotH, glow);
     return strip;
   }
   function drawAxes(ctx, left, top, right, bottom) {
@@ -119,7 +121,7 @@
   }
   // rates are scaled per neuron, so the bar runs from low to high rather than in Hz
   function drawColorBar(ctx, right, top, bottom) {
-    var x = right + Math.round(7 * dpr), w = Math.round(6 * dpr), h = bottom - top;
+    var x = right + Math.round(9 * dpr), w = Math.round(6 * dpr), h = bottom - top;
     for (var y = 0; y < h; y++) {
       ctx.fillStyle = 'rgb(' + LUT[Math.round(255 * (1 - y / (h - 1)))].join(',') + ')';
       ctx.fillRect(x, top + y, w, 1);
@@ -137,36 +139,64 @@
     ctx.fillText('Firing rate', 0, 0);
     ctx.restore();
   }
-  // the current moment of the video; cyan stands out from every heat map color
-  function drawNow(ctx, x, top, bottom) {
-    var w = Math.max(2, Math.round(2 * dpr)), tip = 5 * dpr;
-    // one soft pulse per second, steady while paused or with reduced motion
-    ctx.globalAlpha = playing && !reduce ? 0.65 + 0.35 * Math.cos(2 * Math.PI * orbitClock) : 1;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
-    ctx.fillRect(x - w, top, 2 * w, bottom - top);
-    ctx.fillStyle = '#5fe6ff';
-    ctx.fillRect(x - w / 2, top - dpr, w, bottom - top + dpr);
-    ctx.beginPath();
-    ctx.moveTo(x - tip, top - dpr - tip * 1.2); ctx.lineTo(x + tip, top - dpr - tip * 1.2); ctx.lineTo(x, top);
-    ctx.fill();
-    ctx.globalAlpha = 1;
+  // the front of the activity, as on the NeuroLens page: new activity arrives lit and then fades
+  var lit = document.createElement('canvas'), lctx = lit.getContext('2d');
+  function drawFront(p, pos, right, top, bottom) {
+    var ctx = p.ctx, clip = neural[p.row], n = clip.n_neurons, len = clip.trial_bins, h = bottom - top;
+    var fw = Math.round(FLASH * p.strip.width / (nF * SEG)), g;
+    // whiten the newest stretch where neurons fire, fading with age
+    lit.width = fw; lit.height = h;
+    lctx.drawImage(p.glow, fw - pos, 0);
+    lctx.drawImage(p.glow, fw - pos - p.glow.width, 0);
+    lctx.globalCompositeOperation = 'destination-in';
+    g = lctx.createLinearGradient(0, 0, fw, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.25)'); g.addColorStop(1, '#000');
+    lctx.fillStyle = g; lctx.fillRect(0, 0, fw, h);
+    ctx.save();
+    ctx.drawImage(lit, right - fw, top);
+    // a soft halo leading into the front, with one gentle pulse per second
+    var pulse = playing && !reduce ? 0.5 + 0.5 * Math.cos(2 * Math.PI * orbitClock) : 1;
+    g = ctx.createLinearGradient(right - 26 * dpr, 0, right, 0);
+    g.addColorStop(0, 'rgba(236,236,241,0)'); g.addColorStop(1, 'rgba(236,236,241,' + (0.12 + 0.28 * pulse) + ')');
+    ctx.fillStyle = g; ctx.fillRect(right - 26 * dpr, top, 26 * dpr, h);
+    // each neuron flashes at the front as strongly as it fires; the gaps between trials stay dark
+    var slot = p.strip.width * len / clip.n_bins, gap = Math.round(TRIAL_GAP * dpr / 2);
+    var trial = Math.min(clip.n_bins / len - 1, Math.floor(pos / slot));
+    var u = (pos - trial * slot - gap) / (slot - 2 * gap);
+    if (u >= 0 && u < 1) {
+      var bin = trial * len + Math.floor(u * len);
+      g = ctx.createLinearGradient(right - 12 * dpr, 0, right + 5 * dpr, 0);
+      g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(12 / 17, '#fff'); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      for (var c = 0; c < n; c++) {
+        var v = clip.rates[bin * n + c] / 255, y = Math.round(c * h / n);
+        ctx.globalAlpha = v * v;
+        ctx.fillRect(right - 12 * dpr, top + y, 17 * dpr, Math.round((c + 1) * h / n) - y);
+      }
+    }
+    ctx.restore();
+    ctx.fillStyle = '#ececf1';
+    ctx.fillRect(right - Math.round(dpr), top, Math.max(2, Math.round(1.5 * dpr)), h);
   }
   function drawNeural(p) {
     if (!p.W) return;
     var ctx = p.ctx, left = Math.round(PAD_X * dpr), top = Math.round(PAD_Y * dpr);
     var right = p.cv.width - left, bottom = p.cv.height - top;
-    if (!p.strip) p.strip = drawStrip(p, right - left, bottom - top);
-    var now = Math.round(left + NOW * (right - left));
-    var W = p.strip.width, x = now - Math.round(W * cloudClock / (nF * SEG));
+    if (!p.strip) {
+      p.strip = drawStrip(p, right - left, bottom - top, false);
+      p.glow = drawStrip(p, right - left, bottom - top, true);
+    }
+    var W = p.strip.width, pos = Math.round(W * cloudClock / (nF * SEG)), x = right - pos;
     ctx.clearRect(0, 0, p.cv.width, p.cv.height);
     ctx.save();
     ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
-    // the loop repeats, so its end comes before its start and its start follows its end
-    for (var k = -1; k <= 1; k++) ctx.drawImage(p.strip, x + k * W, top);
+    // the loop repeats, so the stretch before its start is its own end
+    ctx.drawImage(p.strip, x - W, top);
+    ctx.drawImage(p.strip, x, top);
     ctx.restore();
     drawAxes(ctx, left, top, right, bottom);
     drawColorBar(ctx, right, top, bottom);
-    drawNow(ctx, now, top, bottom);
+    drawFront(p, pos, right, top, bottom);
   }
   var inputs = document.getElementById('loop-inputs');
   var decoded = document.getElementById('loop-decoded');
