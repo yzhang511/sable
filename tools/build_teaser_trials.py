@@ -637,6 +637,73 @@ def bridge_crown(name, coords, lum, view, region):
             np.insert(view, i, sides), np.insert(region, i, np.ones(len(added), int)))
 
 
+def bridge_face(coords, lum, view, region):
+    """Sample a curved join between fixed cheeks, leaving both clouds intact."""
+    points = coords[0]
+    x, y, z = points.T
+    fixed = (region == 1) & (lum > 0).all(0) & (coords == points).all((0, 2))
+    upper = fixed & (y > .1) & (y < .35)
+    mid = (x[upper & (view == 0)].min()+x[upper & (view == 1)].max())/2
+    face = fixed & (abs(x-mid) < .16) & (y > -.27) & (z > -.14)
+    ids = np.flatnonzero(face)
+    tree = cKDTree(points[ids])
+    rng = np.random.default_rng(93)
+
+    rows = np.arange(-.235, y[face].max()-.055, .005)
+    samples = []
+    for row in rows:
+        width = np.interp(row, [-.22, -.08], [.055, .085])
+        # Fit a tangent on either side at the same height. The vertical
+        # term follows the slope under the nose instead of averaging it away.
+        ends = []
+        for edge in (mid-width, mid+width):
+            dx, dy = x[ids]-edge, y[ids]-row
+            weight = np.exp(-.5*((dx/.025)**2+(dy/.018)**2))
+            use = weight > .025
+            if weight.sum() < 2.5:
+                break
+            design = np.column_stack((np.ones(use.sum()), dx[use], dy[use]))
+            root = np.sqrt(weight[use])
+            fit = np.linalg.lstsq(design*root[:, None], z[ids[use]]*root, rcond=None)[0]
+            ends.append(fit[:2])
+        if len(ends) != 2:
+            continue
+        # Cubic Hermite cross-section. Limit the slopes to avoid overshoot
+        # where the cheek turns steeply away from the viewer.
+        (left, a), (right, b) = ends
+        u = rng.uniform(.04, .96, 36)
+        depth = left+(right-left)*u*u*(3-2*u)
+        depth += 2*width*u*(1-u)*((1-u)*np.clip(a, -1, 1)-u*np.clip(b, -1, 1))
+        samples.extend(np.column_stack((mid+width*(2*u-1), np.full_like(u, row), depth)))
+
+    if not samples:
+        return coords, lum, view, region
+    samples = rng.permutation(samples)
+    dist, near = tree.query(samples, 8)
+    neighbors = ids[near]
+    # Keep only sparse, outward-facing additions within two point spacings.
+    gaps = (dist[:, 0] > .008) & (dist[:, 0] < .024)
+    gaps &= samples[:, 2] >= z[neighbors].mean(1)-.002
+    added, source = [], []
+    for p, group in zip(samples[gaps], neighbors[gaps]):
+        if added and np.min(np.linalg.norm(added-p, axis=1)) < (.016 if p[1] > 0 else .013):
+            continue
+        added.append(p)
+        source.append(group)
+    if not added:
+        return coords, lum, view, region
+    i = np.count_nonzero(region == 1)
+    extra = np.broadcast_to(added, (len(coords), len(added), 3))
+    tones = lum[:, source].mean(axis=2)
+    # Reduce brightness where the extra samples overlap dense fur.
+    gain = np.interp(extra[0, :, 1], [-.14, .04], [1, .72])
+    tones = np.maximum(16, np.rint(tones*gain)).astype(lum.dtype)
+    sides = (extra[0, :, 0] < mid).astype(view.dtype)
+    return (np.concatenate((coords[:, :i], extra, coords[:, i:]), axis=1),
+            np.concatenate((lum[:, :i], tones, lum[:, i:]), axis=1),
+            np.insert(view, i, sides), np.insert(region, i, np.ones(len(added), int)))
+
+
 def pack(name, clip):
     """Clean and sample both decoded views, then quantize them for cloud.js."""
     out = Path(__file__).resolve().parents[1] / 'static'
@@ -729,6 +796,7 @@ def pack(name, clip):
     coords[lum == 0] = 0
     scale = float(np.abs(coords).max()/32767)
     coords, lum, view, region = bridge_crown(name, coords, lum, view, region)
+    coords, lum, view, region = bridge_face(coords, lum, view, region)
     blob = bytearray(view.tobytes())
     blob.extend(bytes(-len(blob) % 4))
     rows = []
@@ -740,7 +808,7 @@ def pack(name, clip):
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session=name.replace('_', '-'), source_session=clip['session'],
-                file=f'static/data/{name}.bin', version=13, n_points=len(view),
+                file=f'static/data/{name}.bin', version=14, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / f'data/{name}.bin').write_bytes(blob)
