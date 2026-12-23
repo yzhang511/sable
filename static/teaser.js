@@ -21,8 +21,8 @@
   var LABEL = 11;         // distance from an axis line to the middle of its label, in CSS pixels
   var TRIAL_GAP = 20;     // empty space between trials, in CSS pixels
 
-  var SPIKE_URL = 'static/data/teaser_spikes.json?v=15';
-  var VIDEO_URL = 'static/data/teaser_video.json?v=15';
+  var SPIKE_URL = 'static/data/teaser_spikes.json?v=16';
+  var VIDEO_URL = 'static/data/teaser_video.json?v=16';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
   var ORBIT_PERIOD = 12;
@@ -246,6 +246,44 @@
     new ResizeObserver(function () { if (data) drawAll(); }).observe(fig);
   }
 
+  // The illustration lives outside the IBL session and can be switched off
+  // during playback. The compact file layout is in build_teaser_noses.py.
+  async function loadNose(clip) {
+    var url = clip.meta.file.replace('.bin', '_nose.bin') + '?v=6';
+    var response = await fetch(url);
+    if (!response.ok) throw new Error('Nose overlay ' + response.status);
+    var buffer = await response.arrayBuffer();
+    var header = new Uint32Array(buffer, 0, 3);
+    var count = header[2];
+    if (header[0] !== clip.meta.version || header[1] !== clip.n || buffer.byteLength !== 12 + count * 7) {
+      throw new Error('Mismatched nose overlay');
+    }
+    var rows = new Int16Array(buffer, 12, count * 3);
+    var weights = new Uint8Array(buffer, 12 + count * 6, count);
+    var depths = new Float32Array(clip.n);
+    var lateral = new Float32Array(clip.n);
+    var shade = new Float32Array(clip.n);
+    for (var i = 0; i < count; i++) {
+      var id = rows[3 * i];
+      if (id < 0 || id >= clip.meta.rig_start) throw new Error('Invalid nose index');
+      lateral[id] = rows[3 * i + 2] * clip.meta.scale;
+      shade[id] = weights[i];
+      depths[id] = rows[3 * i + 1] * clip.meta.scale;
+    }
+    return { depth: depths, shade: shade, lateral: lateral };
+  }
+
+  function enableNoses(overlays) {
+    var toggle = document.getElementById('loop-face');
+    toggle.closest('figcaption').hidden = false;
+    function update() {
+      views.forEach(function (v, i) { v.noseOverlay = toggle.checked ? overlays[i] : null; });
+      drawAll();
+    }
+    toggle.addEventListener('change', update);
+    update();
+  }
+
   var neuralP = fetch(NEURAL_URL).then(function (r) {
     if (!r.ok) throw new Error('neural clip ' + r.status);
     return r.json();
@@ -272,6 +310,9 @@
     status.hidden = true;
     drawAll();
     setPlaying(playing);
+    Promise.all(res.slice(0, 2).map(loadNose)).then(enableNoses).catch(function (err) {
+      console.warn('Using original teaser clouds', err);
+    });
   }).catch(function (err) {
     console.error(err);
     status.textContent = 'Could not load the reconstruction (serve the page over http).';

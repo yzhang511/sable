@@ -285,6 +285,12 @@
         if (view[i] ? hv >= mix : hv >= 1 - mix) continue;
       }
       var x = cur[3 * i] - pivot[0], y = cur[3 * i + 1] - pivot[1], z = cur[3 * i + 2] - pivot[2];
+      var nose = this.noseOverlay;
+      if (nose && nose.depth[i]) {
+        x += nose.lateral[i];
+        z = nose.depth[i] - pivot[2];
+        l = Math.max(MIN_LUM, l - nose.shade[i]);
+      }
       var x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
       var y2 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
       var d = D - z2;

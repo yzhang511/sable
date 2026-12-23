@@ -732,6 +732,61 @@ def balance_muzzle(coords, lum, view, region):
     lum[:, ids] = np.clip(np.rint(lum[:, ids]+offset), 16, 255)
 
 
+def straighten_posts(coords, lum, view, region):
+    """Remove post lean around the top attachment, preserving the measured scatter."""
+    for side in (0, 1):
+        post = (region == 2) & (view == side) & (lum[0] > 0)
+        y = coords[0, :, 1]
+        # Fit the shaft below the plate. Bin medians limit the effect of stray points.
+        centers = []
+        for height in np.arange(-.75, .21, .1):
+            band = post & (abs(y-height) < .05)
+            if band.sum() >= 6:
+                centers.append(np.median(coords[0, band], axis=0))
+        if len(centers) < 3:
+            continue
+        centers = np.asarray(centers)
+        slopes = np.polyfit(centers[:, 1], centers[:, [0, 2]], 1)[0]
+        for axis, slope in zip((0, 2), slopes):
+            offset = np.maximum(.23-coords[:, post, 1], 0)
+            coords[:, post, axis] += slope*offset*(lum[:, post] > 0)
+
+
+def register_wheel(name, coords, lum, view, region, images):
+    """Sample the visible tire arc and rim in a shared axle coordinate system."""
+    wheel = region == 3
+    count = int(wheel.sum())
+    # Wheel center, top of tread and front edge in each clip's coordinates.
+    cx, top, front = (.025, -.385, -.075) if name == 'teaser_video' else (.025, -.43, -.05)
+    radius = .61
+    rng = np.random.default_rng(18)
+    # Stagger points across the tread and avoid coincident sheets at the join.
+    across = 23
+    rows = int(.66*count/across)
+    a, d = np.indices((rows, across))
+    angle = ((a.ravel()+rng.random(a.size))/rows-.5)*2.63
+    depth = (d.ravel()+rng.random(d.size))/across
+    rest = count-len(angle)
+    rim_x, rim_y = rng.uniform([-1, .27], [1, 1], (rest*3, 2)).T
+    rim = np.flatnonzero(rim_x**2+rim_y**2 < 1)[:rest]
+    x = np.r_[np.sin(angle), rim_x[rim]]
+    y = np.r_[np.cos(angle), rim_y[rim]]
+    depth = np.r_[depth, np.zeros(rest)]
+    coords[:, wheel] = np.column_stack((cx+radius*x, top+radius*(y-1), front-.40*depth))
+    right = x < 0
+    view[wheel] = right
+    # Map the common arc into the 320px left and right camera crops.
+    u = np.where(right, 222+77*x+22*y-90*depth, 121+72*x-22*y+91*depth)
+    v = np.where(right, 373-170*y-10*depth, 350-164*y-14*depth)
+    if name == 'teaser_spikes':
+        v += np.where(right, 1, 22)
+    pixels = images[:, right.astype(int), np.rint(v).astype(int).clip(0, 319),
+                    np.rint(u).astype(int).clip(0, 319)]
+    # Replace bright paw occlusions with the darker tire from the other frames.
+    rubber = np.where(pixels > 48, np.percentile(pixels, 10, axis=0), pixels)
+    lum[:, wheel] = np.clip(16+1.45*rubber+9*depth, 16, 70).astype('u1')
+
+
 def pack(name, clip):
     """Clean and sample both decoded views, then quantize them for cloud.js."""
     out = Path(__file__).resolve().parents[1] / 'static'
@@ -826,6 +881,8 @@ def pack(name, clip):
     coords, lum, view, region = bridge_crown(name, coords, lum, view, region)
     coords, lum, view, region = bridge_face(coords, lum, view, region)
     balance_muzzle(coords, lum, view, region)
+    straighten_posts(coords, lum, view, region)
+    register_wheel(name, coords, lum, view, region, images)
     blob = bytearray(view.tobytes())
     blob.extend(bytes(-len(blob) % 4))
     rows = []
@@ -837,7 +894,7 @@ def pack(name, clip):
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session=name.replace('_', '-'), source_session=clip['session'],
-                file=f'static/data/{name}.bin', version=15, n_points=len(view),
+                file=f'static/data/{name}.bin', version=16, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / f'data/{name}.bin').write_bytes(blob)
