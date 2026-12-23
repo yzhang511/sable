@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=10">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=28">
+  <link rel="stylesheet" href="static/style.css?v=29">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -71,7 +71,7 @@
       <source src="static/teaser.webm" type="video/webm">
       <a href="static/teaser.mp4">Download the decoding and encoding video</a>
     </video>
-    <p id="film-description" hidden>Recorded neural activity streams as scattered points assemble into a mouse.
+    <p id="film-description" hidden>Recorded neural activity streams as points gradually appear to form a 3D mouse.
       Two cameras project the cloud into decoded views. For encoding, two recorded views guide the
       reconstruction of a second mouse, followed by a stream of predicted neural activity.</p>
   </section>
@@ -135,68 +135,21 @@
       </div>
 
       <!-- 01 decoding -->
-      <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding">
-        <div class="panel-head">
-          <h3>From neural activity to 3D behavior</h3>
-          <p>A temporal convolutional network predicts each model's (PCA-compressed) video embedding from spikes. The frozen decoder then renders the predicted embedding back into frames. SABLE's decoder also returns a 3D point cloud.</p>
-        </div>
-        <div class="dec-grid">
-          <div class="chart-card">
-            <div class="chart-top">
-              <h4>Decoded frame quality <span class="muted">(foreground, held-out trials)</span></h4>
-              <div class="seg seg-sm" role="group" aria-label="Decoding metric">
-                <button type="button" class="seg-btn is-active" data-metric="psnr" aria-pressed="true">PSNR</button>
-                <button type="button" class="seg-btn" data-metric="ssim" aria-pressed="false">SSIM</button>
-              </div>
-            </div>
-            <div class="hbars" id="dec-bars" role="img" aria-label="Decoding performance by model"></div>
-            <p class="chart-foot" id="dec-foot"></p>
-            <details class="table-view"><summary>Table</summary>
-              <table><thead><tr><th>Model</th><th>PSNR (dB)</th><th>SSIM</th></tr></thead>
-              <tbody><tr><td>ResNet-AE-18</td><td>21.013 ± 0.015</td><td>0.853</td></tr><tr><td>ResNet-AE-152</td><td>19.520 ± 0.017</td><td>0.840</td></tr><tr><td>BEAST (ViT-B)</td><td>21.659 ± 0.009</td><td>0.858</td></tr><tr><td>BEAST (ViT-L)</td><td>21.210 ± 0.008</td><td>0.852</td></tr><tr><td>Session-average image</td><td>21.54</td><td>0.889</td></tr><tr><td><b>SABLE</b></td><td><b>22.355 ± 0.014</b></td><td><b>0.893</b></td></tr></tbody></table>
-            </details>
-          </div>
-          <div class="dec-figs">
-            <figure class="paper-fig light"><img src="static/images/paper/fig3_decoded_frames.jpg" alt="Ground-truth frames and frames decoded from neural activity by ResNet AE, BEAST and SABLE" loading="lazy"></figure>
-          </div>
-        </div>
-        <h4 class="group-title">3D point clouds decoded from neural activity</h4>
-        <figure class="paper-fig light"><img src="static/images/paper/fig3_decoded_clouds.jpg" alt="Five consecutive SABLE point clouds decoded from neural activity, showing paw movement" loading="lazy"></figure>
-        <p class="note">From Figure 3 of the paper. The data are 2,619 units from 6 Neuropixels insertions in 3 held-out mice, and 1,200 one-second trials binned at 60 Hz. Larger baselines (ResNet-152, ViT-L) do not close the gap. Decoding with SABLE also beats a session-average image (p &lt; 10<sup>−4</sup>), so the decoder recovers frame-specific behavior rather than only the average appearance.</p>
-      </div>
+      <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding"></div>
 
       <!-- 02 encoding -->
       <div class="panel" id="encoding" role="tabpanel" aria-labelledby="tab-encoding" hidden>
-        <div class="panel-head">
-          <h3>What 3D structure adds to predicting neurons</h3>
-          <p>Ridge regression predicts each neuron's spikes from image patch embeddings. The comparison is matched. SABLE's embeddings, the same model trained without the geometric loss, and pretrained DINOv3 all feed the same encoder.</p>
-        </div>
         <div class="enc-grid">
           <div class="chart-card">
             <h4>Average bits per spike <span class="muted">(2,619 neurons, 5-fold CV)</span></h4>
             <div class="hbars" id="enc-bars" role="img" aria-label="Encoding performance by representation"></div>
-            <p class="chart-foot">Random embeddings score about zero (−0.001), so all three representations carry behavioral information. Removing the geometric loss costs about half of SABLE's gain over DINOv3.</p>
-          </div>
-          <div class="chart-card">
-            <h4>Per held-out session <span class="muted">(neuron-averaged)</span></h4>
-            <div class="legend"><span><i class="key key-dino"></i>DINOv3</span><span><i class="key key-sable"></i>SABLE</span></div>
-            <div class="dumbbell" id="enc-sessions" role="img" aria-label="DINOv3 versus SABLE bits per spike in each of three held-out sessions"></div>
-            <p class="chart-foot">In each session, most neurons sit above the diagonal: SABLE predicts them better than DINOv3.</p>
           </div>
           <div class="chart-card">
             <h4>3D-tuned neurons, by body part</h4>
             <div class="legend"><span><i class="key key-sable"></i>3D-tuned</span><span><i class="key key-rest"></i>Other neurons</span></div>
             <div class="vbars" id="enc-parts" role="img" aria-label="Bits per spike from whisker-pad and paw features for 3D-tuned and other neurons"></div>
-            <p class="chart-foot">3D-tuned neurons are better predicted by SABLE than by both DINOv3 and the no-geometry ablation in every CV fold. Features from the whisker pad alone keep 66% of the whole-frame bits per spike, and features from the paws keep 28%.</p>
           </div>
         </div>
-        <details class="table-view"><summary>Table</summary>
-          <table><thead><tr><th>Comparison</th><th>DINOv3 / other</th><th>SABLE / 3D-tuned</th></tr></thead><tbody>
-            <tr><td>All neurons (avg BPS)</td><td>0.153 (SABLE w/o geom 0.168)</td><td>0.182</td></tr>
-            <tr><td>Session 1</td><td>0.19</td><td>0.23</td></tr><tr><td>Session 2</td><td>0.14</td><td>0.17</td></tr><tr><td>Session 3</td><td>0.12</td><td>0.14</td></tr>
-            <tr><td>Whisker pad (3D-tuned vs rest)</td><td>0.095</td><td>0.120</td></tr><tr><td>Paws (3D-tuned vs rest)</td><td>0.040</td><td>0.054</td></tr>
-          </tbody></table>
-        </details>
       </div>
     </div>
   </section>
@@ -231,6 +184,6 @@
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=26"></script>
 <script src="static/teaser.js?v=66"></script>
-<script src="static/site.js?v=4"></script>
+<script src="static/site.js?v=5"></script>
 </body>
 </html>

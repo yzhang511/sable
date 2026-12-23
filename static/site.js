@@ -1,6 +1,6 @@
 /* SABLE project page: tabs, result charts, model diagram, BibTeX copy.
- * Chart numbers are typed in from the paper (arXiv:2609.36217): Fig. 3B / Table 5 (decoding),
- * Fig. 4B-E (encoding). Edit the arrays below to change them.
+ * Chart numbers are typed in from the paper (arXiv:2609.36217): Fig. 4B, 4E
+ * (encoding). Edit the arrays below to change them.
  */
 (function () {
   'use strict';
@@ -57,26 +57,7 @@
     });
   });
 
-  function segGroup(root, attr, cb) {
-    var btns = all('[data-' + attr + ']', root);
-    btns.forEach(function (b) {
-      b.addEventListener('click', function () {
-        btns.forEach(function (o) { var on = o === b; o.classList.toggle('is-active', on); o.setAttribute('aria-pressed', on); });
-        cb(b.dataset[attr]);
-      });
-    });
-  }
-
   /* ---------- charts ---------- */
-  // decoding (Fig. 3B; SE from Table 5; session average from Table 4)
-  var DEC = [
-    { name: 'ResNet AE', note: 'ResNet-18 autoencoder', psnr: 21.013, psnrSe: 0.015, ssim: 0.853 },
-    { name: 'BEAST', note: 'ViT-B masked autoencoder', psnr: 21.659, psnrSe: 0.009, ssim: 0.858 },
-    { name: 'SABLE', note: 'multi-view transformer + Gaussian decoder', psnr: 22.355, psnrSe: 0.014, ssim: 0.893, ours: true }
-  ];
-  var DEC_REF = { psnr: 21.54, ssim: 0.889, label: 'session-average image' };
-  var DEC_AXIS = { psnr: [20, 23, 1, ' dB'], ssim: [0.84, 0.90, 0.02, ''] };
-
   function hbars(el, rows, o) {
     // o: {min, max, step, fmt, unit, ref}
     el.innerHTML = '';
@@ -108,21 +89,6 @@
     }
   }
 
-  function drawDec(metric) {
-    var isP = metric === 'psnr', ax = DEC_AXIS[metric];
-    hbars($('dec-bars'), DEC.map(function (d) {
-      return { name: d.name, note: d.note, ours: d.ours, v: d[metric], se: isP ? d.psnrSe : 0 };
-    }), {
-      min: ax[0], max: ax[1], step: ax[2], unit: ax[3],
-      fmt: isP ? function (v, tick) { return tick ? v.toFixed(0) : v.toFixed(3); } : function (v) { return v.toFixed(3); },
-      ref: { v: DEC_REF[metric], label: DEC_REF.label }
-    });
-    $('dec-foot').textContent = isP
-      ? 'Axis starts at 20 dB. SABLE gains +0.70 dB over BEAST and +1.34 dB over ResNet AE. The dashed line is a session-average image with no frame-specific information.'
-      : 'Axis starts at 0.84. SSIM measures structural similarity to the ground-truth frame. The dashed line is a session-average image.';
-  }
-  segGroup($('decoding'), 'metric', drawDec);
-
   // encoding (Fig. 4B)
   var ENC = [
     { name: 'DINOv3', note: 'pretrained 2D semantic features', v: 0.153 },
@@ -131,27 +97,6 @@
   ];
   function drawEnc() {
     hbars($('enc-bars'), ENC, { min: 0, max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
-  }
-
-  // per-session dumbbells (Fig. 4C, neuron-averaged)
-  var SESS = [['Session 1', 0.19, 0.23], ['Session 2', 0.14, 0.17], ['Session 3', 0.12, 0.14]];
-  function drawSessions() {
-    var el = $('enc-sessions'), lo = 0.1, hi = 0.25, pos = function (v) { return (v - lo) / (hi - lo) * 100; };
-    var html = '';
-    SESS.forEach(function (s) {
-      html += '<div class="db-row" data-tip="' + s[0] + '|' + s[1] + '|' + s[2] + '"><span class="db-name">' + s[0] + '</span><span class="db-track">' +
-        '<span class="db-line" style="left:' + pos(s[1]) + '%;width:' + (pos(s[2]) - pos(s[1])) + '%"></span>' +
-        '<span class="db-dot dino" style="left:' + pos(s[1]) + '%"></span><span class="db-dot sable" style="left:' + pos(s[2]) + '%"></span>' +
-        '</span><span class="db-val">+' + (s[2] - s[1]).toFixed(2) + '</span></div>';
-    });
-    html += '<div class="db-row db-axis"><span class="db-name"></span><span class="db-track">';
-    for (var t = 0.1; t <= 0.2501; t += 0.05) html += '<span class="hb-tick" style="left:' + pos(t) + '%">' + t.toFixed(2) + '</span>';
-    html += '</span><span class="db-val"></span></div>';
-    el.innerHTML = html;
-    all('.db-row[data-tip]', el).forEach(function (r) {
-      var p = r.dataset.tip.split('|');
-      bindTip(r, '<b>' + p[0] + '</b><span class="tip-val">DINOv3 ' + p[1] + ' · SABLE ' + p[2] + ' bits/spike</span>');
-    });
   }
 
   // body-part bars (Fig. 4E)
@@ -174,11 +119,9 @@
   }
 
   var drawn = {};
-  onTab.decoding = function () { if (!drawn.dec) { drawn.dec = 1; drawDec('psnr'); } };
-  onTab.encoding = function () { if (!drawn.enc) { drawn.enc = 1; drawEnc(); drawSessions(); drawParts(); } };
+  onTab.encoding = function () { if (!drawn.enc) { drawn.enc = 1; drawEnc(); drawParts(); } };
   openTab('decoding');
   window.addEventListener('resize', function () {
-    if (drawn.dec) drawDec(all('[data-metric].is-active')[0].dataset.metric);
     if (drawn.enc) drawEnc();
   });
 
