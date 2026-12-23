@@ -1,7 +1,7 @@
-/* The decoding row shows Mouse B and the encoding row Mouse A. Within each row, the cloud,
- * the camera strip and the neural activity show the same held-out trial, and the playhead
- * marks the time bin of the current frame. The activity is exported by
- * tools/build_teaser_neural.py: 48 neurons per row, in 60 Hz bins.
+/* The decoding row shows Mouse B and the encoding row Mouse A. Each row joins four held-out
+ * one-second trials and plays them forward in real time. One clock drives the cloud, the camera
+ * strip and the scrolling activity, whose right edge is the current moment. The activity is
+ * exported by tools/build_teaser_neural.py: 48 neurons per row, in 60 Hz bins.
  */
 (function () {
   'use strict';
@@ -13,21 +13,21 @@
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var SEG = 0.10;         // seconds per shared camera and cloud frame
-  var NEURAL_URL = 'static/data/teaser_neural.json?v=1';
-  var AHEAD = 0.55;       // opacity of activity the playhead has not reached
+  var NEURAL_URL = 'static/data/teaser_neural.json?v=2';
+  var WINDOW = 2;         // seconds of activity in view
   var SPLIT = 10;         // px between the observed and predicted halves
-  var COL = { bg: '#07080b', ink: '#ececf1' };
+  var COL = { bg: '#07080b', ink: '#ececf1', decode: '#a48bf0', encode: '#e08a4a' };
 
-  var SPIKE_URL = 'static/data/teaser_spikes.json?v=5';
-  var CLIP_URL = 'static/data/teaser_clip.json?v=23';
+  var SPIKE_URL = 'static/data/teaser_spikes.json?v=7';
+  var VIDEO_URL = 'static/data/teaser_video.json?v=7';
   // Sweep from below, from one profile through the front to the other, easing at each end.
   var YAW = -Math.PI / 2, PITCH = -0.39;
   var ORBIT_PERIOD = 12;
-  var PIVOT = [0.05, -0.21, -0.36];   // middle of the mouse, rig and wheel, so the orbit stays centered
-  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 1.7, discrete: true };
+  var PIVOT = [0.02, -0.2, -0.25];   // middle of the mouse, rig and wheel, so the orbit stays centered
+  var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 2.7, discrete: true };
   var views = [
     new Cloud.View(document.getElementById('loop-cloud-dec'),
-      Object.assign({}, cloudOpts, { pivot: [0.02, -0.27, -0.2], zoom: 2.2 })),
+      Object.assign({}, cloudOpts, { pivot: [0.02, -0.27, -0.2], zoom: 2.6 })),
     new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
   ];
   var panels = [
@@ -38,7 +38,7 @@
   var data = null, nF = 0, neural = null;
   var playing = !reduce, cloudClock = 0, orbitClock = 0;
 
-  /* ---------- recorded and predicted activity of the two displayed trials ---------- */
+  /* ---------- recorded and predicted activity of the displayed trials ---------- */
   function b64(str) {
     var bin = atob(str), out = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
@@ -57,58 +57,64 @@
   function size(p) {
     var w = p.cv.clientWidth, h = p.cv.clientHeight;
     if (!w || !h || (w === p.W && h === p.H)) return;
-    p.W = w; p.H = h; p.cv.width = Math.round(w * dpr); p.cv.height = Math.round(h * dpr);
+    p.W = w; p.H = h; p.strip = null; p.cv.width = Math.round(w * dpr); p.cv.height = Math.round(h * dpr);
   }
   // one band of rows: spike counts as cells, or predicted rates as a continuous heat strip
-  function drawBand(ctx, clip, values, isRate, top, W, H, now) {
+  function drawBand(ctx, clip, values, isRate, top, W, H) {
     var n = clip.n_neurons, bins = clip.n_bins, colW = W / bins, rowH = H / n;
-    var gapX = isRate ? 0 : Math.min(1, colW * 0.2), gapY = isRate ? 0 : Math.min(1, rowH * 0.25);
-    var snap = function (x) { return Math.round(x * dpr) / dpr; };   // no seams between cells
+    var gapX = isRate ? 0 : Math.min(dpr, colW * 0.2), gapY = isRate ? 0 : Math.min(dpr, rowH * 0.25);
     ctx.fillStyle = COL.ink;
     for (var b = 0; b < bins; b++) {
-      var seen = b <= now ? 1 : AHEAD;
       for (var c = 0; c < n; c++) {
         var v = values[b * n + c];
         if (!v) continue;
-        ctx.globalAlpha = seen * (isRate ? 0.95 * v / 255 : v > 1 ? 1 : 0.62);
-        var x = snap(b * colW), y = snap(top + c * rowH);
-        ctx.fillRect(x, y, snap((b + 1) * colW) - x - gapX, Math.max(1 / dpr, snap(top + (c + 1) * rowH) - y - gapY));
+        ctx.globalAlpha = isRate ? 0.95 * v / 255 : v > 1 ? 1 : 0.62;
+        // whole pixels, so there are no seams between cells
+        var x = Math.round(b * colW), y = Math.round(top + c * rowH);
+        ctx.fillRect(x, y, Math.max(1, Math.round((b + 1) * colW) - x - gapX),
+          Math.max(1, Math.round(top + (c + 1) * rowH) - y - gapY));
       }
     }
     ctx.globalAlpha = 1;
   }
-  function drawNeural(p, frameIndex) {
-    var W = p.W, H = p.H;
-    if (!W) return;
-    var ctx = p.ctx, clip = neural[p.row], now = clip.frames[frameIndex], colW = W / clip.n_bins;
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  // the whole loop is drawn once, in device pixels, then scrolled
+  function drawStrip(p) {
+    var clip = neural[p.row], H = p.cv.height;
+    var W = Math.round(p.cv.width * clip.n_bins / (WINDOW * neural.fps));
+    var strip = document.createElement('canvas'), ctx = strip.getContext('2d');
+    strip.width = W; strip.height = H;
     ctx.fillStyle = COL.bg; ctx.fillRect(0, 0, W, H);
-    if (p.row === 'decode') drawBand(ctx, clip, clip.counts, false, 0, W, H, now);
+    if (p.row === 'decode') drawBand(ctx, clip, clip.counts, false, 0, W, H);
     else {
-      var half = (H - SPLIT) / 2;
-      drawBand(ctx, clip, clip.counts, false, 0, W, half, now);
-      drawBand(ctx, clip, clip.pred, true, half + SPLIT, W, half, now);
-      // a bar between the halves marks the stretch of the trial that the video covers
-      var x0 = clip.frames[0] * colW, x1 = (clip.frames[clip.frames.length - 1] + 1) * colW;
-      ctx.fillStyle = COL.ink; ctx.globalAlpha = 0.7;
-      ctx.fillRect(x0, half + SPLIT / 2 - 1, x1 - x0, 2); ctx.globalAlpha = 1;
+      var half = (H - SPLIT * dpr) / 2;
+      drawBand(ctx, clip, clip.counts, false, 0, W, half);
+      drawBand(ctx, clip, clip.pred, true, half + SPLIT * dpr, W, half);
     }
-    // playhead on the bin of the current frame
-    ctx.fillStyle = COL.ink; ctx.fillRect((now + 1) * colW - 0.75, 0, 1.5, H);
+    // a line where one trial ends and the next begins
+    ctx.fillStyle = p.row === 'decode' ? COL.decode : COL.encode;
+    for (var b = 0; b < clip.n_bins; b += clip.trial_bins) {
+      ctx.fillRect(Math.round(b * W / clip.n_bins), 0, Math.round(1.5 * dpr), H);
+    }
+    return strip;
+  }
+  function drawNeural(p) {
+    if (!p.W) return;
+    if (!p.strip) p.strip = drawStrip(p);
+    var W = p.strip.width, x = p.cv.width - Math.round(W * cloudClock / (nF * SEG));
+    // the loop repeats, so the stretch before its start is its own end
+    p.ctx.drawImage(p.strip, x - W, 0);
+    p.ctx.drawImage(p.strip, x, 0);
   }
   var inputs = document.getElementById('loop-inputs');
   var decoded = document.getElementById('loop-decoded');
   var inputFrame = -1;
   function drawAll() {
-    // the clip plays forward then backward, so the loop has no jump
-    var cycle = 2 * (nF - 1);
-    var step = Math.floor(cloudClock / SEG + 1e-9) % cycle;
-    var frameIndex = Math.min(step, cycle - step);
+    var frameIndex = Math.floor(cloudClock / SEG + 1e-9) % nF;
     if (inputFrame !== frameIndex) {
       inputFrame = frameIndex;
       decoded.style.transform = inputs.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)';
     }
-    panels.forEach(function (p) { size(p); drawNeural(p, frameIndex); });
+    panels.forEach(function (p) { size(p); drawNeural(p); });
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
     views.forEach(function (v) {
       v.yaw = yaw;
@@ -133,7 +139,7 @@
     raf = 0;
     if (!playing || !visible || document.hidden) { last = null; return; }
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
-    cloudClock = (cloudClock + dt) % (2 * (nF - 1) * SEG);
+    cloudClock = (cloudClock + dt) % (nF * SEG);
     orbitClock = (orbitClock + dt) % ORBIT_PERIOD;
     drawAll();
     kick();
@@ -157,7 +163,7 @@
       return r.json();
     }).then(Cloud.loadSession);
   }
-  Promise.all([loadClip(SPIKE_URL), loadClip(CLIP_URL), neuralP, decoded.decode(), inputs.decode()]).then(function (res) {
+  Promise.all([loadClip(SPIKE_URL), loadClip(VIDEO_URL), neuralP, decoded.decode(), inputs.decode()]).then(function (res) {
     nF = res[0].frames.length;
     if (nF !== res[1].frames.length || nF < 2 ||
         [decoded, inputs].some(function (im) { return im.naturalHeight * 2 !== im.naturalWidth * nF; })) {
@@ -165,7 +171,9 @@
     }
     views.forEach(function (v, i) { v.setSession(res[i], 0); });
     neural = unpack(res[2]);
-    if (neural.decode.frames.length !== nF || neural.encode.frames.length !== nF) throw new Error('Mismatched activity');
+    if (['decode', 'encode'].some(function (row) {
+      return Math.abs(neural[row].n_bins / neural.fps - nF * SEG) > 1e-6;
+    })) throw new Error('Mismatched activity');
     data = res[0];
     status.hidden = true;
     drawAll();
