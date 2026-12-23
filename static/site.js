@@ -1,6 +1,6 @@
 /* SABLE project page: tabs, result charts, model diagram, BibTeX copy.
- * Chart numbers are typed in from the paper (arXiv:2609.36217): Fig. 4B, 4E
- * (encoding). Edit the arrays below to change them.
+ * Chart numbers are typed in from the paper (arXiv:2609.36217): Fig. 4B
+ * (encoding). Edit the array below to change them.
  */
 (function () {
   'use strict';
@@ -90,27 +90,8 @@
     hbars($('enc-bars'), ENC, { min: 0, max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
   }
 
-  // body-part bars (Fig. 4E)
-  var PARTS = [['Whisker pad', 0.120, 0.095], ['Paws', 0.054, 0.040]];
-  function drawParts() {
-    var el = $('enc-parts'), max = 0.15, html = '<div class="vb-plot">';
-    [0, 0.05, 0.10, 0.15].forEach(function (t) { html += '<span class="vb-grid" style="bottom:' + (t / max * 100) + '%"><i>' + t.toFixed(2) + '</i></span>'; });
-    PARTS.forEach(function (p) {
-      html += '<div class="vb-group"><div class="vb-bars">' +
-        '<span class="vb-bar sable" data-h="' + (p[1] / max * 100) + '" data-tip="' + p[0] + ' · 3D-tuned neurons|' + p[1].toFixed(3) + '"><b>' + p[1].toFixed(3) + '</b></span>' +
-        '<span class="vb-bar rest" data-h="' + (p[2] / max * 100) + '" data-tip="' + p[0] + ' · other neurons|' + p[2].toFixed(3) + '"><b>' + p[2].toFixed(3) + '</b></span>' +
-        '</div><span class="vb-name">' + p[0] + '</span></div>';
-    });
-    el.innerHTML = html + '</div>';
-    all('.vb-bar', el).forEach(function (b) {
-      var p = b.dataset.tip.split('|');
-      bindTip(b, '<b>' + p[0] + '</b><span class="tip-val">' + p[1] + ' bits/spike</span>');
-      requestAnimationFrame(function () { requestAnimationFrame(function () { b.style.height = b.dataset.h + '%'; }); });
-    });
-  }
-
   var drawn = {};
-  onTab.encoding = function () { if (!drawn.enc) { drawn.enc = 1; drawEnc(); drawParts(); } };
+  onTab.encoding = function () { if (!drawn.enc) { drawn.enc = 1; drawEnc(); } };
   openTab('encoding');
   window.addEventListener('resize', function () {
     if (drawn.enc) drawEnc();

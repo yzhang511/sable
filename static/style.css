@@ -172,8 +172,7 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 
 /* ---------- charts ---------- */
 .dec-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.enc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-@media (max-width: 900px) { .enc-grid { grid-template-columns: 1fr; } }
+.enc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 @media (max-width: 760px) { .dec-grid { grid-template-columns: 1fr; } }
 .chart-card { background: var(--card-2); border: 1px solid var(--line); border-radius: 14px; padding: 16px 16px 12px; min-width: 0; }
 .chart-card h4 { margin: 0 0 12px; font-size: 0.95rem; }
@@ -221,18 +220,6 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .db-dot.sable { background: var(--sable); border-radius: 3px; }
 .db-val { font-size: 0.8rem; font-weight: 700; color: var(--fg); font-variant-numeric: tabular-nums; }
 .db-axis .db-track { border-top: 1px solid var(--zero); height: 20px; }
-
-/* vertical grouped bars */
-.vb-plot { position: relative; height: 170px; display: flex; justify-content: space-around; align-items: flex-end; margin: 6px 0 26px 30px; border-bottom: 1px solid var(--zero); }
-.vb-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--grid); }
-.vb-grid i { position: absolute; left: -32px; top: -8px; font-style: normal; font-size: 0.68rem; color: var(--muted); font-variant-numeric: tabular-nums; }
-.vb-group { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; z-index: 1; }
-.vb-bars { height: 100%; display: flex; align-items: flex-end; gap: 2px; }
-.vb-bar { position: relative; width: 30px; height: 0; border-radius: 4px 4px 0 0; transition: height .7s cubic-bezier(.2,.7,.2,1); outline: none; }
-.vb-bar.sable { background: var(--sable); } .vb-bar.rest { background: var(--base-2); }
-.vb-bar b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 3px; font-size: 0.68rem; font-weight: 600; color: var(--fg); font-variant-numeric: tabular-nums; }
-.vb-bar:hover, .vb-bar:focus-visible { filter: brightness(1.15); }
-.vb-name { position: absolute; top: 100%; margin-top: 6px; font-size: 0.78rem; white-space: nowrap; }
 
 .table-view { margin-top: 10px; font-size: 0.8rem; color: var(--muted); }
 .table-view summary { cursor: pointer; width: fit-content; }
