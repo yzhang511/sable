@@ -5,11 +5,24 @@
  */
 (function () {
   'use strict';
-  var fig = document.getElementById('loop');
+  var original = document.getElementById('loop');
+  var slot = document.getElementById('results-teaser');
+  if (!original) return;
+  if (slot) {
+    var copy = original.cloneNode(true);
+    copy.id = 'results-loop';
+    copy.querySelectorAll('[id]').forEach(function (el) { el.id = 'results-' + el.id; });
+    slot.replaceWith(copy);
+  }
+})();
+
+document.querySelectorAll('figure.loop').forEach(function (fig) {
+  'use strict';
+  function part(name) { return fig.querySelector('#' + fig.id + '-' + name); }
   var Cloud = window.SableCloud;
-  if (!fig || !Cloud) return;
-  var status = document.getElementById('loop-status');
-  var playBtn = document.getElementById('loop-play');
+  if (!Cloud) return;
+  var status = part('status');
+  var playBtn = part('play');
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   var SEG = 0.10;         // seconds per shared camera and cloud frame
@@ -29,13 +42,13 @@
   var PIVOT = [0.02, -0.2, -0.25];   // middle of the mouse, rig and wheel, so the orbit stays centered
   var cloudOpts = { interactive: false, spin: false, yaw: YAW, pitch: PITCH, pivot: PIVOT, zoom: 2.5, discrete: true };
   var views = [
-    new Cloud.View(document.getElementById('loop-cloud-dec'),
+    new Cloud.View(part('cloud-dec'),
       Object.assign({}, cloudOpts, { pivot: [0.02, -0.27, -0.2], zoom: 2.35 })),
-    new Cloud.View(document.getElementById('loop-cloud-enc'), cloudOpts)
+    new Cloud.View(part('cloud-enc'), cloudOpts)
   ];
   var panels = [
-    { cv: document.getElementById('loop-spikes'), row: 'decode', W: 0, H: 0 },
-    { cv: document.getElementById('loop-rates'), row: 'encode', W: 0, H: 0 }
+    { cv: part('spikes'), row: 'decode', W: 0, H: 0 },
+    { cv: part('rates'), row: 'encode', W: 0, H: 0 }
   ];
   panels.forEach(function (p) { p.ctx = p.cv.getContext('2d'); });
   var data = null, nF = 0, neural = null;
@@ -310,4 +323,4 @@
     console.error(err);
     status.textContent = 'Could not load the reconstruction (serve the page over http).';
   });
-})();
+});
