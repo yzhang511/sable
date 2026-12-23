@@ -37,7 +37,6 @@
       t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
       $(t.dataset.tab).hidden = !on;
     });
-    all('.contrib').forEach(function (b) { b.classList.toggle('is-current', b.dataset.open === name); });
     if (onTab[name]) onTab[name]();
   }
   tabs.forEach(function (t, i) {
@@ -46,14 +45,6 @@
       var n = tabs.length, j = { ArrowLeft: (i + n - 1) % n, ArrowRight: (i + 1) % n, Home: 0, End: n - 1 }[e.key];
       if (j === undefined) return;
       e.preventDefault(); openTab(tabs[j].dataset.tab); tabs[j].focus();
-    });
-  });
-  all('.contrib').forEach(function (b) {
-    b.addEventListener('click', function () {
-      openTab(b.dataset.open);
-      // offsetTop ignores the .rise slide-in transform, so the tabs land at the top even before it has run
-      var sec = $('demos'), top = sec.getBoundingClientRect().top + window.scrollY + $('results').offsetTop - sec.offsetTop;
-      window.scrollTo({ top: top - 16, behavior: reduced.matches ? 'auto' : 'smooth' });
     });
   });
 

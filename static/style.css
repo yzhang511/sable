@@ -136,17 +136,6 @@ section { padding-top: clamp(64px, 8vw, 112px); scroll-margin-top: 12px; }
 .note { color: var(--muted); font-size: 0.86rem; line-height: 1.5; margin: 12px 0 0; max-width: 60em; }
 .group-title { font-size: 0.95rem; margin: 28px 0 10px; }
 
-/* ---------- contributions ---------- */
-.contrib-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
-.contrib { text-align: left; background: linear-gradient(180deg, var(--card-2), var(--card)); border: 1px solid var(--line); border-radius: 14px; padding: 18px 18px 16px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color .15s, transform .15s; }
-.contrib:hover { border-color: #3a3d48; transform: translateY(-2px); }
-.contrib.is-current { border-color: rgba(210,124,48,0.6); }
-.contrib strong { font-size: 1.1rem; line-height: 1.25; }
-.contrib-stat { font-size: 1.25rem; font-weight: 700; color: var(--sable-2); font-variant-numeric: tabular-nums; }
-.contrib-stat em { font-style: normal; font-size: 0.85rem; font-weight: 500; color: var(--muted); }
-.contrib small { color: var(--muted); font-size: 0.88rem; line-height: 1.45; }
-@media (max-width: 760px) { .contrib-grid { grid-template-columns: 1fr; } }
-
 /* ---------- tabbed lab ---------- */
 .lab .loop { display: block; margin: 0; }
 .lab .loop-row + .enc-grid { margin-top: clamp(20px, 2.4vw, 28px); }
