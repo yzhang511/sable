@@ -40,10 +40,6 @@ LATENTS = Path('/work/hdd/bfsr/xdai3/project3d/twoview3d_ckpts/beast_sable/'
                'ibl_pretrain_restricted_sessions/21047248/latents')
 VIDEO = Path('/work/hdd/bfsr/xdai3/IBL_data/synchronized/extracted_frames/eval')
 BINS = list(range(0, 60, 6))
-# The two views barely overlap, so the distance between the left and right side is poorly
-# constrained: the predicted eyes are about 1.35 times as far apart as they are from the nose.
-# For display, the scene is narrowed about the nose so that these distances are about equal.
-WIDTH = 0.65
 # Trials were chosen for visible paw movement. Outlines are in 320px image coordinates of the
 # two fixed cameras (left, right): the mouse, the head plate and posts, the wheel, and the
 # space where a paw can reach. ``nose`` is the snout tip and ``head_rows`` bounds the fixed head.
@@ -672,7 +668,6 @@ def pack(name, clip):
     coords /= size
     midline = float(((nose*flip-center) @ rot / size)[0])
     print('midline', midline)
-    coords[..., 0] = midline+WIDTH*(coords[..., 0]-midline)
     view = (idx >= 320*320).astype('u1')
     fill, fill_lum, fill_view = join_halves(coords, lum, view, region, midline)
     coords = np.concatenate([coords, fill], axis=1)
@@ -708,7 +703,7 @@ def pack(name, clip):
         blob.extend(q.tobytes() + light.tobytes())
         blob.extend(bytes(-len(blob) % 4))
     meta = dict(session=name.replace('_', '-'), source_session=clip['session'],
-                file=f'static/data/{name}.bin', version=11, n_points=len(view),
+                file=f'static/data/{name}.bin', version=10, n_points=len(view),
                 rig_start=int((region < 2).sum()), wheel_start=int((region < 3).sum()),
                 scale=scale, frames=rows)
     (out / f'data/{name}.bin').write_bytes(blob)
