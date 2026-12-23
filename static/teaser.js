@@ -205,7 +205,7 @@
     var frameIndex = Math.floor(cloudClock / SEG + 1e-9) % nF;
     if (inputFrame !== frameIndex) {
       inputFrame = frameIndex;
-      sheets.forEach(function (im) { im.style.transform = 'translateY(' + (-100 * frameIndex / nF) + '%)'; });
+      sheets.forEach(function (im) { im.style.transform = 'translateY(' + (-100 * (frameIndex + 2 / 320) / nF) + '%)'; });
     }
     panels.forEach(function (p) { size(p); drawNeural(p); });
     var yaw = YAW * Math.cos(2 * Math.PI * orbitClock / ORBIT_PERIOD);
