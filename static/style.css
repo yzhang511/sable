@@ -83,7 +83,8 @@ canvas.is-grabbing { cursor: grabbing; }
 .loop.is-paused .loop-arrow .flow { animation-play-state: paused; }
 @keyframes loop-flow { to { stroke-dashoffset: -10; } }
 .loop-cameras { display: grid; place-items: center; background: black; }
-.loop-pair { position: relative; width: 100%; max-width: clamp(252px, 28vw - 4px, 344px); aspect-ratio: 2; overflow: hidden; }
+/* on wide screens as tall as the heat maps, with the same black margin above and below */
+.loop-pair { position: relative; width: 100%; max-width: clamp(164px, 18.2vw, 224px); aspect-ratio: 2; overflow: hidden; }
 .loop-pair img { display: block; width: 100%; max-height: none; }
 .loop-pair::after { content: ""; position: absolute; inset: 0 50% 0 auto; width: 1px; background: var(--line); }
 .loop .note { margin: 0 auto; text-align: center; font-size: .78rem; max-width: 84em; }
@@ -106,7 +107,7 @@ canvas.is-grabbing { cursor: grabbing; }
   .loop-grid .loop-panel { align-self: end; }
   .loop-head { flex-direction: row; flex-wrap: wrap; gap: 0 4px; }
   .loop-head small { font-size: .64rem; }
-  .loop-cameras .loop-pair { max-width: 218px; }
+  .loop-cameras .loop-pair { max-width: 156px; }
   .loop-arrow { padding-top: 24px; }
   .loop-decode .loop-panel:first-child, .loop-encode .loop-panel:last-child { grid-column: 1 / -1; }
   .loop-decode .loop-arrow:nth-child(2), .loop-encode .loop-arrow:nth-child(4) { display: none; }
