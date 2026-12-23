@@ -83,8 +83,8 @@ canvas.is-grabbing { cursor: grabbing; }
 .loop.is-paused .loop-arrow .flow { animation-play-state: paused; }
 @keyframes loop-flow { to { stroke-dashoffset: -10; } }
 .loop-cameras { display: grid; place-items: center; background: black; }
-/* two square views, apart on black, as large as the panel's height or width allows */
-.loop-pair { --gap: clamp(8px, 1.8vw, 24px); display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); width: min(100% - 16px, 2 * (var(--stage-h) - 22px) + var(--gap)); }
+/* two square views, apart on black, most of the panel height, or less where the panel is narrow */
+.loop-pair { --gap: clamp(8px, 1.8vw, 24px); display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); width: min(100% - 16px, 2 * 0.78 * var(--stage-h) + var(--gap)); }
 .loop-view { position: relative; aspect-ratio: 1; overflow: hidden; border-radius: 4px; }
 /* each frame sheet holds the left and right view side by side */
 .loop-view img { display: block; width: 200%; max-width: none; max-height: none; }
