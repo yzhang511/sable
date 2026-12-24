@@ -197,7 +197,6 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .bt-grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .bt-grid .loop-panel { display: flex; flex-direction: column; }
 .bt-grid .loop-stage { flex: 1; height: auto; min-height: 230px; }
-#body-tuning .note { margin-top: 8px; font-size: .78rem; }
 @media (max-width: 760px) {
   .bt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bt-grid .loop-panel:last-child { grid-column: 1 / -1; }
