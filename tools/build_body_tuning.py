@@ -51,6 +51,7 @@ MIN_Z = 5.0
 MIN_SHARE = 0.5
 # weight of drops that are not significant in the PCA
 NOISE_WEIGHT = 0.1
+TONGUE_FPS = 60
 SHOWN = ('left paw', 'right paw', 'tongue', 'whiskers', 'nose', 'eyes', 'ears')
 PAWS = SHOWN[:2]
 # groups of neurons that do not belong to a single part
@@ -341,12 +342,38 @@ def label_cloud() -> np.ndarray:
     # mean position over the frames in which a point is visible
     visible = (lum >= 16)[..., None]
     middle = (blob_xyz(blob, meta) * visible).sum(0) / np.maximum(visible.sum(0), 1)
-    # the mouse faces +z, so its left is +x; the right paw reaches lower on the wheel
-    left = (middle[:, 0] > 0.05) & (middle[:, 1] > -0.45)
+    # The left camera contributes only the left leg. The right camera sees both: the left leg is
+    # the far one, across the body and higher up. Checked against the tracked paws in the images.
+    camera = np.frombuffer(blob, np.uint8, count)
+    left = (camera == 0) | ((middle[:, 0] > 0) & (middle[:, 1] > -0.33))
     labels[moving | bright] = 1 + SHOWN.index('right paw')
     labels[(moving | bright) & left] = 1 + SHOWN.index('left paw')
     logger.info(f'points per part {np.bincount(labels)}')
     return labels
+
+
+def tongue_extension() -> np.ndarray:
+    """Return how far the tongue is out during the clip trials, at the video rate.
+
+    The cloud holds one still head surface, and licks are too brief for its ten frames per
+    second, so the viewer draws the tongue from this signal.
+
+    Returns:
+        Values from 0 (in the mouth) to 1, with ``TONGUE_FPS`` samples per second.
+    """
+    times = np.load(find('*/_ibl_leftCamera.times.npy'))
+    pose = pd.read_parquet(find('**/_ibl_leftCamera.lightningPose.pqt')).iloc[:len(times)]
+    sides = ('tongue_end_l', 'tongue_end_r')
+    seen = pose[[f'{side}_likelihood' for side in sides]].max(axis=1).values > 0.9
+    nose = pose[['nose_tip_x', 'nose_tip_y']].values
+    tip = np.mean([pose[[f'{side}_x', f'{side}_y']].values for side in sides], axis=0)
+    reach = np.hypot(*(tip - nose).T)
+    low, high = np.percentile(reach[seen], [5, 95])
+    out = np.where(seen, 0.4 + 0.6 * np.clip((reach - low) / (high - low), 0, 1), 0)
+    stamps = np.arange(CLIP_BINS * BIN * TONGUE_FPS) / TONGUE_FPS
+    idx = np.searchsorted(times, np.concatenate([start + stamps for start in CLIP_STARTS]))
+    logger.info(f'tongue out in {(out[idx] > 0).mean():.0%} of the clip')
+    return out[idx]
 
 
 def encode(values: np.ndarray) -> str:
@@ -430,6 +457,8 @@ def main() -> None:
         'recorded': encode((recorded / peak).T),
         'predicted': encode((predicted / peak).T),
         'movement': encode(((moves[clip] - low) / (high - low)).T),
+        'tongue_fps': TONGUE_FPS,
+        'tongue': encode(tongue_extension()),
         'cloud_labels': base64.b64encode(label_cloud().tobytes()).decode(),
     }
     path = DATA / 'body_tuning.json'

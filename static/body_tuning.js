@@ -59,9 +59,10 @@
   function projector() {
     var cy = Math.cos(view.yaw), sy = Math.sin(view.yaw), cp = Math.cos(view.pitch), sp = Math.sin(view.pitch);
     var w = mouse.width, h = mouse.height, f = Math.min(w, h) * 1.05 * view.zoom, p = view.pivot, nose = view.noseOverlay;
-    return function (i) {
-      var x = view.cur[3 * i] - p[0], y = view.cur[3 * i + 1] - p[1], z = view.cur[3 * i + 2] - p[2];
-      if (nose && nose.depth[i]) { x += nose.lateral[i]; z = nose.depth[i] - p[2]; }
+    // projects cloud point i, or any point v given in cloud coordinates
+    return function (i, v) {
+      var x = (v ? v[0] : view.cur[3 * i]) - p[0], y = (v ? v[1] : view.cur[3 * i + 1]) - p[1], z = (v ? v[2] : view.cur[3 * i + 2]) - p[2];
+      if (!v && nose && nose.depth[i]) { x += nose.lateral[i]; z = nose.depth[i] - p[2]; }
       var x1 = x * cy + z * sy, z1 = -x * sy + z * cy;
       var y2 = y * cp - z1 * sp, d = 5.4 - (y * sp + z1 * cp);
       return [w / 2 + f * x1 / d, h / 2 - f * y2 / d, d];
@@ -83,8 +84,27 @@
       if (j < 0 || !weights[j] || view.lum[i] < 16) continue;
       var q = at(i), x = Math.round(q[0]), y = Math.round(q[1]);
       if (x < 0 || y < 0 || x >= w || y >= h || q[2] > view.zbuf[y * w + x] + 0.05) continue;
-      ctx.fillStyle = rgba(colorOf(j), (0.25 + 0.75 * weights[j]) * (0.55 + 0.45 * Math.min(1, view.lum[i] / 110)));
+      // the mouth stays dim, so the moving tongue stands out
+      ctx.fillStyle = rgba(colorOf(j), (j === 2 ? 0.4 : 1) * (0.25 + 0.75 * weights[j]) * (0.55 + 0.45 * Math.min(1, view.lum[i] / 110)));
       ctx.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r);
+    }
+  }
+  // The reconstructed head is one still surface, so the tongue is drawn from its tracked position.
+  // It leaves the mouth towards the place where SABLE puts the tip while it is out.
+  var MOUTH = [0.08, 0.085, 0.3], REACH = [0.005, -0.125, 0.015], TONGUE_DOTS = 60;
+  function paintTongue() {
+    var out = data.tongue[Math.min(data.tongue.length - 1, Math.floor(clock * data.tongue_fps))] / 255;
+    if (!out) return;
+    var ctx = view.ctx, at = projector(), weight = partWeights()[2], r = 0.95 * dpr;
+    var gray = [150, 150, 150], c = colorOf(2).map(function (v, k) { return Math.round(gray[k] + weight * (v - gray[k])); });
+    for (var i = 0; i < TONGUE_DOTS; i++) {
+      // even spiral over a rounded, slightly flat tongue
+      var along = (i + 0.5) / TONGUE_DOTS, turn = i * 2.39996, wide = 0.025 * Math.sqrt(1 - Math.pow(along, 4));
+      var q = at(null, [MOUTH[0] + REACH[0] * out * along + wide * Math.cos(turn), MOUTH[1] + REACH[1] * out * along,
+        MOUTH[2] + REACH[2] * out * along + 0.5 * wide * Math.sin(turn)]);
+      var x = Math.round(q[0]), y = Math.round(q[1]);
+      if (x < 0 || y < 0 || x >= mouse.width || y >= mouse.height || q[2] > view.zbuf[y * mouse.width + x] + 0.05) continue;
+      ctx.fillStyle = rgba(c, 0.7 + 0.3 * Math.sin(turn)); ctx.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r);
     }
   }
   // the front-most labelled point near the pointer
@@ -296,10 +316,10 @@
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=2'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1];
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
-      labels = b64(data.cloud_labels);
+      labels = b64(data.cloud_labels); data.tongue = b64(data.tongue);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
@@ -308,7 +328,7 @@
       view = new Cloud.View(mouse, { yaw: 0, pitch: -0.12, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
       mouse.style.touchAction = pca.style.touchAction = 'pan-y';
       var render = view.render;
-      view.render = function () { render.call(view); if (view.zbuf && mouse.width) paintParts(); };
+      view.render = function () { render.call(view); if (view.zbuf && mouse.width) { paintParts(); paintTongue(); } };
       view.setSession(clip, 0);
       loadNose(clip).then(function (n) { view.noseOverlay = n; }).catch(function () {});
       $('status').hidden = true;
