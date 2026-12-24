@@ -192,7 +192,8 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .bt-parts button:hover { color: var(--fg); }
 .bt-parts button[aria-pressed="true"] { background: var(--fg); border-color: var(--fg); color: var(--bg); }
 .bt-parts i { width: 8px; height: 8px; border-radius: 50%; }
-.bt-paws { background: #f6a862; } .bt-tongue { background: #ff7096; } .bt-whiskers { background: #52d0be; } .bt-nose { background: #c8da58; }
+.bt-left-paw { background: #ffce6e; } .bt-right-paw { background: #f68a42; } .bt-tongue { background: #ff5868; } .bt-whiskers { background: #52d0be; }
+.bt-nose { background: #c8da58; } .bt-eyes { background: #ff9ed8; } .bt-ears { background: #5cbe68; }
 .bt-grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .bt-grid .loop-panel { display: flex; flex-direction: column; }
 .bt-grid .loop-stage { flex: 1; height: auto; min-height: 230px; }

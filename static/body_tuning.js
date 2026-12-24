@@ -13,15 +13,20 @@
   if (!root || !window.SableCloud) return;
   var $ = function (name) { return document.getElementById('bt-' + name); };
   var Cloud = window.SableCloud;
-  var COLORS = { paws: [246, 168, 98], tongue: [255, 112, 150], whiskers: [82, 208, 190], nose: [200, 218, 88] };
-  var NAMES = { paws: 'Paws', tongue: 'Tongue', whiskers: 'Whiskers', nose: 'Nose' };
+  var COLORS = {
+    'left paw': [255, 206, 110], 'right paw': [246, 138, 66], tongue: [255, 88, 104], whiskers: [82, 208, 190],
+    nose: [200, 218, 88], eyes: [255, 158, 216], ears: [92, 190, 104]
+  };
+  // the ear is tracked in the left camera only
+  var NAMES = { 'left paw': 'Left paw', 'right paw': 'Right paw', tongue: 'Tongue', whiskers: 'Whiskers', nose: 'Nose', eyes: 'Eye', ears: 'Left ear' };
+  var BOTH = -2;          // group of the neurons that follow both paws alike
   var SEG = 0.1;          // seconds per cloud frame
   var TOP = 12;           // neurons drawn in the activity panel
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
   var data, view, labels, ranks = [], clip;
-  var part = 0, neuron = -1, hoverPart = -1, hoverNeuron = -1;
+  var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3, drag: false, touched: false };
   var projected = [];
@@ -34,6 +39,8 @@
   }
   function rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
   function colorOf(j) { return COLORS[data.parts[j]]; }
+  function isPaw(j) { return j === 0 || j === 1; }
+  function groupColor(g) { return g === BOTH ? [250, 172, 88] : colorOf(g); }
   function fit(cv) {
     var w = Math.round(cv.clientWidth * dpr), h = Math.round(cv.clientHeight * dpr);
     if (w && h && (cv.width !== w || cv.height !== h)) { cv.width = w; cv.height = h; }
@@ -116,20 +123,21 @@
     });
     projected = data.xyz.map(function (v, i) { return at(v).concat(i); });
     projected.slice().sort(function (a, b) { return b[2] - a[2]; }).forEach(function (q) {
-      var i = q[3], g = data.group[i], size = 5.2 / q[2] * 2 * dpr, lit = neuron < 0 && g === part;
+      var i = q[3], g = data.group[i], size = 5.2 / q[2] * 2 * dpr, both = g === BOTH && isPaw(part), lit = neuron < 0 && (g === part || both);
+      if (both && lit) size *= 0.75;
       ctx.beginPath();
       if (lit) {
         // glow with the neuron's firing rate at this moment
         var v = sample(data.recorded, i);
-        ctx.fillStyle = rgba(colorOf(g), 0.25 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.fillStyle = rgba(colorOf(g), 0.55 + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
+        ctx.fillStyle = rgba(groupColor(g), 0.25 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.fillStyle = rgba(groupColor(g), (both ? 0.35 : 0.55) + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
       } else {
-        ctx.fillStyle = g < 0 ? 'rgba(146,151,165,.28)' : rgba(colorOf(g), 0.34); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
+        ctx.fillStyle = g === -1 ? 'rgba(146,151,165,.28)' : rgba(groupColor(g), 0.34); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
       }
       ctx.fill();
       if (i === neuron || i === hoverNeuron) {
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(q[0], q[1], size * 1.9, 0, 7); ctx.stroke();
-        if (i === neuron) { ctx.fillStyle = g < 0 ? '#fff' : rgba(colorOf(g), 1); ctx.beginPath(); ctx.arc(q[0], q[1], size * 1.2, 0, 7); ctx.fill(); }
+        if (i === neuron) { ctx.fillStyle = g === -1 ? '#fff' : rgba(groupColor(g), 1); ctx.beginPath(); ctx.arc(q[0], q[1], size * 1.2, 0, 7); ctx.fill(); }
       }
     });
   }
@@ -175,7 +183,7 @@
       trace(ctx, data.recorded, neuron, low, 'rgba(236,236,241,.85)', 1.3);
       trace(ctx, data.predicted, neuron, low, rgba(color, 1), 2);
     } else {
-      var rows = ranks[part], rh = low.h / rows.length, cw = low.w / data.n_bins;
+      var rows = ranks[part], rh = Math.min(low.h / rows.length, 22 * dpr), cw = low.w / data.n_bins;
       ctx.fillText('Firing rates of the ' + rows.length + ' most tuned', x, y - 6 * dpr);
       rows.forEach(function (n, r) {
         for (var b = 0; b < data.n_bins; b++) {
@@ -201,7 +209,8 @@
       b.setAttribute('aria-pressed', neuron < 0 && +b.dataset.part === part);
     });
     var count = data.group.filter(function (g) { return g === part; }).length;
-    $('count').textContent = neuron < 0 ? count + ' tuned to ' + data.parts[part] : 'click a part to go back';
+    var both = data.group.filter(function (g) { return g === BOTH; }).length;
+    $('count').textContent = neuron < 0 ? (isPaw(part) ? count + ' ' + data.parts[part].split(' ')[0] + ', ' + both + ' both paws' : count + ' tuned to ' + data.parts[part]) : 'click a part to go back';
     $('about').textContent = neuron < 0 ? 'click a part' : 'colored by tuning';
     $('which').textContent = neuron < 0 ? 'recorded' : 'one neuron';
     draw();
@@ -287,7 +296,7 @@
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=1'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=2'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1];
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
       labels = b64(data.cloud_labels);
@@ -303,7 +312,7 @@
       view.setSession(clip, 0);
       loadNose(clip).then(function (n) { view.noseOverlay = n; }).catch(function () {});
       $('status').hidden = true;
-      bind(); select(0); kick();
+      bind(); select(1); kick();
     }).catch(function (err) { console.error(err); $('status').textContent = 'Could not load the neurons.'; });
   }
   // load only when the panel comes near the screen

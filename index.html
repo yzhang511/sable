@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=10">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=35">
+  <link rel="stylesheet" href="static/style.css?v=36">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -115,13 +115,13 @@
             <div class="vbars" id="enc-bars" role="img" aria-label="Encoding performance by representation"></div>
           </div>
           <div class="chart-card" id="body-tuning">
-            <div class="bt-top"><h4>Neurons tuned to body parts</h4><div class="bt-parts" role="group" aria-label="Body part"><button type="button" data-part="0" aria-pressed="true"><i class="bt-paws"></i>Paws</button><button type="button" data-part="1" aria-pressed="false"><i class="bt-tongue"></i>Tongue</button><button type="button" data-part="2" aria-pressed="false"><i class="bt-whiskers"></i>Whiskers</button><button type="button" data-part="3" aria-pressed="false"><i class="bt-nose"></i>Nose</button></div></div>
+            <div class="bt-top"><h4>Neurons tuned to body parts</h4><div class="bt-parts" role="group" aria-label="Body part"><button type="button" data-part="0" aria-pressed="false"><i class="bt-left-paw"></i>Left paw</button><button type="button" data-part="1" aria-pressed="true"><i class="bt-right-paw"></i>Right paw</button><button type="button" data-part="2" aria-pressed="false"><i class="bt-tongue"></i>Tongue</button><button type="button" data-part="3" aria-pressed="false"><i class="bt-whiskers"></i>Whiskers</button><button type="button" data-part="4" aria-pressed="false"><i class="bt-nose"></i>Nose</button><button type="button" data-part="5" aria-pressed="false"><i class="bt-eyes"></i>Eyes</button><button type="button" data-part="6" aria-pressed="false"><i class="bt-ears"></i>Ears</button></div></div>
             <div class="bt-grid">
-              <div class="loop-panel"><div class="loop-head"><span>3D mouse</span><small id="bt-about">click a part</small></div><div class="loop-stage cloud-bg"><canvas id="bt-mouse" role="img" aria-label="3D mouse with clickable paws, tongue, whiskers and nose"></canvas><span class="stage-status" id="bt-status">Loading neurons…</span></div></div>
+              <div class="loop-panel"><div class="loop-head"><span>3D mouse</span><small id="bt-about">click a part</small></div><div class="loop-stage cloud-bg"><canvas id="bt-mouse" role="img" aria-label="3D mouse with clickable paws, tongue, whiskers, nose, eyes and ears"></canvas><span class="stage-status" id="bt-status">Loading neurons…</span></div></div>
               <div class="loop-panel"><div class="loop-head"><span>Neurons</span><small id="bt-count"></small></div><div class="loop-stage cloud-bg"><canvas id="bt-pca" role="img" aria-label="Neurons in the space of the first three principal components of their body-part tuning"></canvas></div></div>
               <div class="loop-panel"><div class="loop-head"><span>Activity</span><small id="bt-which">recorded</small></div><div class="loop-stage"><canvas id="bt-rates" role="img" aria-label="Movement of the selected body part and firing rates of its neurons"></canvas></div></div>
             </div>
-            <p class="note">Each dot is one neuron from Mouse A, placed by a PCA of its tuning: how much worse its activity is predicted without each body part. Gray neurons have no single dominant part among these four.</p>
+            <p class="note">Each dot is one neuron from Mouse A, placed by a PCA of its tuning: how much worse its activity is predicted without each body part. Gray neurons have no dominant part. More neurons follow the right paw, as expected with both probes in the left hemisphere.</p>
           </div>
         </div>
       </div>
@@ -176,7 +176,7 @@
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=26"></script>
 <script src="static/teaser.js?v=67"></script>
-<script src="static/body_tuning.js?v=1"></script>
+<script src="static/body_tuning.js?v=2"></script>
 <script src="static/site.js?v=9"></script>
 </body>
 </html>

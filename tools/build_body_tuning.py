@@ -6,6 +6,11 @@ between parts is not credited to any of them. A part counts only if the drop exc
 every circular shift of the part against the spikes. The scatter plot is a PCA of these tuning
 profiles, not of raw activity.
 
+The two paws mostly move together, so they are first tested as one part. A paw neuron gets a side
+only if that paw explains activity that the other one cannot. The ears are visible in the first 27
+minutes only (see build_ear_motion.py), so they are tested in a second model of that stretch, with
+all other parts included; everything else uses the whole session.
+
 Writes ``static/data/body_tuning.json``. Run with an environment that has numpy, scipy, pandas
 and pyarrow, for example ``OPENBLAS_NUM_THREADS=4 python tools/build_body_tuning.py``.
 """
@@ -20,6 +25,7 @@ import numpy as np
 import pandas as pd
 from scipy.linalg import cho_factor, cho_solve
 from scipy.ndimage import gaussian_filter1d
+from scipy.spatial import cKDTree
 
 logger = logging.getLogger('build_body_tuning')
 
@@ -43,9 +49,19 @@ MIN_DROP = 0.003
 MIN_Z = 5.0
 # share of a neuron's tuning that its best part must hold to be drawn as part-selective
 MIN_SHARE = 0.5
-# pupil is fitted with the others but not shown: few neurons, and it is still during the clip
-SHOWN = ('paws', 'tongue', 'whiskers', 'nose')
+# weight of drops that are not significant in the PCA
+NOISE_WEIGHT = 0.1
+SHOWN = ('left paw', 'right paw', 'tongue', 'whiskers', 'nose', 'eyes', 'ears')
+PAWS = SHOWN[:2]
+# groups of neurons that do not belong to a single part
+MIXED, BOTH_PAWS = -1, -2
+# positions in the viewer coordinates of the video clip; eyes and ears follow from the 3D
+# points of their pixels in the two camera images
 NOSE_TIP = np.array([0.068, 0.216, 0.426])
+EYES = np.array([[0.212, 0.292, 0.231], [-0.155, 0.290, 0.246]])
+MIDLINE = 0.093
+# written by build_ear_motion.py for the first frames of the left camera
+EAR_FILE = Path('/u/yzhang39/sable/decoded_work/ear_motion_4b00df29.npy')
 
 
 def zscore(x: np.ndarray) -> np.ndarray:
@@ -89,8 +105,8 @@ def load_movement(centers: np.ndarray) -> tuple[dict[str, np.ndarray], dict[str,
     Returns:
         Model features (time, features) and one display trace per part.
     """
-    paws, nose, whiskers, pupil, tongue = [], [], [], [], []
-    speed, sniff = [], []
+    paws, speed = {name: [] for name in PAWS}, {name: [] for name in PAWS}
+    nose, whiskers, eyes, tongue, sniff, gaze = [], [], [], [], [], []
     for camera in ('left', 'right'):
         times = np.load(find(f'*/_ibl_{camera}Camera.times.npy'))
         pose = pd.read_parquet(find(f'**/_ibl_{camera}Camera.lightningPose.pqt'))
@@ -109,30 +125,39 @@ def load_movement(centers: np.ndarray) -> tuple[dict[str, np.ndarray], dict[str,
             sure = pose[f'{name}_likelihood'] >= 0.9
             return [resample(pose[f'{name}_{axis}'].where(sure).values) for axis in 'xy']
 
-        for name in ('paw_l', 'paw_r'):
-            x, y = track(name)
-            speed.append(np.log1p(np.hypot(np.gradient(x), np.gradient(y))))
-            paws += [x, y, speed[-1]]
+        near, far = PAWS if camera == 'left' else PAWS[::-1]
+        for name, keypoint in ((near, 'paw_r'), (far, 'paw_l')):
+            x, y = track(keypoint)
+            speed[name].append(np.log1p(np.hypot(np.gradient(x), np.gradient(y))))
+            paws[name] += [x, y, speed[name][-1]]
         x, y = track('nose_tip')
         nose += [x, y]
         sniff.append(np.hypot(x - np.median(x), y - np.median(y)))
         whiskers.append(np.log1p(resample(energy)))
-        pupil.append(resample(features['pupilDiameter_smooth'].values))
+        x, y = np.mean([track(f'pupil_{side}_r') for side in ('top', 'bottom', 'left', 'right')], 0)
+        eyes += [resample(features['pupilDiameter_smooth'].values), x, y]
+        gaze.append(np.log1p(np.hypot(np.gradient(x), np.gradient(y))))
+        if camera == 'left':
+            edge, brightness, across, energy = np.load(EAR_FILE).T
+            ears = [resample(v) for v in (edge, brightness, across, np.log1p(energy))]
         seen = pose[['tongue_end_l_likelihood', 'tongue_end_r_likelihood']].max(axis=1) > 0.9
         tongue.append(resample(seen.values))
     edges = np.append(centers - BIN / 2, centers[-1] + BIN / 2)
     licks = np.histogram(np.load(find('*/licks.times.npy')), edges)[0].astype(float)
     tongue.append(gaussian_filter1d(licks, 1))
-    parts = {'paws': paws, 'tongue': tongue, 'whiskers': whiskers, 'nose': nose, 'pupil': pupil}
+    parts = {**paws, 'tongue': tongue, 'whiskers': whiskers, 'nose': nose}
+    parts |= {'eyes': eyes, 'ears': ears}
     lagged = {
         name: zscore(np.stack([np.roll(x, lag) for x in signals for lag in LAGS], axis=1))
         for name, signals in parts.items()
     }
     traces = {
-        'paws': np.mean(speed, axis=0),
+        **{name: np.mean(speed[name], axis=0) for name in PAWS},
         'tongue': np.mean(tongue[:2], axis=0),
         'whiskers': np.mean(whiskers, axis=0),
         'nose': np.mean(sniff, axis=0),
+        'eyes': np.mean(gaze, axis=0),
+        'ears': ears[-1],
     }
     return lagged, traces
 
@@ -222,6 +247,62 @@ class Encoder:
         return out
 
 
+def fit_parts(
+    movement: dict[str, np.ndarray],
+    rates: np.ndarray,
+    tests: dict[str, tuple[str, ...]],
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Test how much each body part adds to a model of all parts.
+
+    Args:
+        movement: Features of each part (time, features).
+        rates: Firing rates (time, neurons).
+        tests: Parts removed together in each test.
+
+    Returns:
+        Drop in held-out R2 (neurons, tests), whether it is significant, and the held-out
+        predictions in Hz (time, neurons).
+    """
+    ends = np.cumsum([features.shape[1] for features in movement.values()])
+    columns = {
+        name: np.arange(end - movement[name].shape[1], end) for name, end in zip(movement, ends)
+    }
+    # slow cosines absorb drift, so it is not credited to a body part
+    phase = np.linspace(0, np.pi, len(rates))
+    drift = zscore(np.stack([np.cos(k * phase) for k in range(1, 9)], axis=1))
+    x = np.concatenate([*movement.values(), drift], axis=1)
+    model = Encoder(x, zscore(rates))
+    every = np.arange(x.shape[1])
+    r2 = model.r2(every)
+    removed = [np.concatenate([columns[name] for name in names]) for names in tests.values()]
+    without = [model.r2(np.setdiff1d(every, idx)) for idx in removed]
+    drop = np.stack([r2 - w for w in without], axis=1)
+    rng = np.random.default_rng(0)
+    jobs = [
+        (j, int(rng.integers(len(x) // 10, 9 * len(x) // 10)))
+        for _ in range(N_SHIFTS) for j in range(len(tests))
+    ]
+    with ThreadPoolExecutor(4) as pool:
+        null = list(pool.map(
+            lambda job: model.r2_shifted(removed[job[0]], x, job[1]) - without[job[0]], jobs,
+        ))
+    null = np.stack(null).reshape(N_SHIFTS, len(tests), -1).transpose(0, 2, 1)
+    z = (drop - null.mean(0)) / (null.std(0) + 1e-6)
+    tuned = (drop > null.max(0)) & (z > MIN_Z) & (drop > MIN_DROP)
+    logger.info(f'{len(x)} bins, tuned {dict(zip(tests, tuned.sum(0).tolist()))}')
+    return drop, tuned, model.predict(x) * rates.std(0) + rates.mean(0)
+
+
+def blob_xyz(blob: bytes, meta: dict) -> np.ndarray:
+    """Return the mouse points of every frame of a clip (frames, points, 3)."""
+    count = meta['rig_start']
+    frames = [
+        np.frombuffer(blob, '<i2', 3 * count, f['xyz_offset']).reshape(-1, 3)
+        for f in meta['frames']
+    ]
+    return np.stack(frames) * meta['scale']
+
+
 def label_cloud() -> np.ndarray:
     """Assign the mouse points of the video clip to the clickable parts.
 
@@ -244,10 +325,26 @@ def label_cloud() -> np.ndarray:
     labels[(mouth / [0.1, 0.075, 0.12]) ** 2 @ np.ones(3) < 1] = 1 + SHOWN.index('tongue')
     tip = offset / [0.085, 0.085, 0.12]
     labels[(tip ** 2).sum(1) < 1] = 1 + SHOWN.index('nose')
+    for eye in EYES:
+        labels[((xyz - eye) ** 2).sum(1) < 0.05 ** 2] = 1 + SHOWN.index('eyes')
+    # the bare ear edge is brighter than the fur around it, behind the eyes on both sides
+    typical = np.median(lum, axis=0)
+    for side, height in ((1, 0.31), (-1, 0.19)):
+        near = side * (xyz[:, 0] - MIDLINE) > 0.1
+        near &= (np.abs(xyz[:, 1] - height) < 0.05) & (xyz[:, 2] > -0.3) & (xyz[:, 2] < 0.08)
+        ear = xyz[near & (typical > 26)]
+        close = cKDTree(ear).query(xyz)[0] < 0.025
+        labels[close] = 1 + SHOWN.index('ears')
     # paw samples are the only mouse points that come and go; the rest of a paw is bright fur
     moving = (lum < 16).any(0)
     bright = (np.median(lum, axis=0) > 85) & (xyz[:, 1] < -0.13)
-    labels[moving | bright] = 1 + SHOWN.index('paws')
+    # mean position over the frames in which a point is visible
+    visible = (lum >= 16)[..., None]
+    middle = (blob_xyz(blob, meta) * visible).sum(0) / np.maximum(visible.sum(0), 1)
+    # the mouse faces +z, so its left is +x; the right paw reaches lower on the wheel
+    left = (middle[:, 0] > 0.05) & (middle[:, 1] > -0.45)
+    labels[moving | bright] = 1 + SHOWN.index('right paw')
+    labels[(moving | bright) & left] = 1 + SHOWN.index('left paw')
     logger.info(f'points per part {np.bincount(labels)}')
     return labels
 
@@ -266,57 +363,58 @@ def main() -> None:
     centers = edges[:-1] + BIN / 2
     movement, traces = load_movement(centers)
     rates = load_rates(edges)
-    logger.info(f'loaded {rates.shape[1]} neurons, {len(rates)} bins')
-    names = list(movement)
-    ends = np.cumsum([movement[name].shape[1] for name in names])
-    columns = [np.arange(b - movement[n].shape[1], b) for n, b in zip(names, ends)]
-    # slow cosines absorb drift, so it is not credited to a body part
-    phase = np.linspace(0, np.pi, len(centers))
-    drift = zscore(np.stack([np.cos(k * phase) for k in range(1, 9)], axis=1))
-    x = np.concatenate([*movement.values(), drift], axis=1)
-    model = Encoder(x, zscore(rates))
-    every = np.arange(x.shape[1])
-    r2 = model.r2(every)
-    without = [model.r2(np.setdiff1d(every, c)) for c in columns]
-    drop = np.stack([r2 - w for w in without], axis=1)
-    logger.info('fitted; running shifts')
-    rng = np.random.default_rng(0)
-    jobs = [
-        (j, int(rng.integers(len(x) // 10, 9 * len(x) // 10)))
-        for _ in range(N_SHIFTS) for j in range(len(names))
-    ]
-    with ThreadPoolExecutor(4) as pool:
-        null = list(pool.map(
-            lambda job: model.r2_shifted(columns[job[0]], x, job[1]) - without[job[0]], jobs,
-        ))
-    null = np.stack(null).reshape(N_SHIFTS, len(names), -1).transpose(0, 2, 1)
-    z = (drop - null.mean(0)) / (null.std(0) + 1e-6)
-    tuned = (drop > null.max(0)) & (z > MIN_Z) & (drop > MIN_DROP)
+    logger.info(f'loaded {rates.shape[1]} neurons')
+    ears = movement.pop('ears')
+    single = {name: (name,) for name in movement if name not in PAWS}
+    side_tests = {name: (name,) for name in PAWS}
+    drop, tuned, predicted = fit_parts(movement, rates, {'paws': PAWS, **single, **side_tests})
+    n_video = len(np.load(EAR_FILE, mmap_mode='r'))
+    seen = centers < np.load(find('*/_ibl_leftCamera.times.npy'))[n_video - 1]
+    seen_parts = {name: zscore(x[seen]) for name, x in {**movement, 'ears': ears}.items()}
+    tests = {'paws': PAWS, **single, 'ears': ('ears',)}
+    drop_seen, tuned_seen, _ = fit_parts(seen_parts, rates[seen], tests)
 
+    # columns: paws, tongue, whiskers, nose, eyes, ears; ears come from the second model
+    n_body = 1 + len(single)
+    drop_side, tuned_side = np.clip(drop[:, n_body:], 0, None), tuned[:, n_body:]
+    drop = np.column_stack([drop[:, :n_body], drop_seen[:, -1]])
+    tuned = np.column_stack([tuned[:, :n_body], tuned_seen[:, -1]])
+    # an ear neuron must be ear-selective within the second model
+    strength_seen = np.clip(drop_seen, 0, None) * tuned_seen
+    tuned[:, -1] &= strength_seen[:, -1] >= MIN_SHARE * strength_seen.sum(1)
     keep = np.flatnonzero(tuned.any(1))
-    strength = (np.clip(drop, 0, None) * tuned)[keep]
-    best = strength.argmax(1)
-    share = strength.max(1) / strength.sum(1)
-    profile = np.sqrt(np.clip(drop[keep], 0, None))
+    drop, drop_side, tuned_side = np.clip(drop[keep], 0, None), drop_side[keep], tuned_side[keep]
+    strength = drop * tuned[keep]
+    best = np.where(tuned[keep, -1], n_body, strength.argmax(1))
+    share = strength[np.arange(len(keep)), best] / strength.sum(1)
+    selective = (share >= MIN_SHARE) | (best == n_body)
+    # split the shared paw tuning by what each paw adds on its own
+    side_share = (drop_side + 1e-6) / (drop_side + 1e-6).sum(1, keepdims=True)
+    # both paws share one axis; drops within the noise count little, so they do not blur the map
+    profile = np.sqrt(drop * np.where(tuned[keep], 1, NOISE_WEIGHT))
+    strength = np.column_stack([strength[:, :1] * side_share, strength[:, 1:]])
+    side = drop_side.argmax(1)
+    sided = tuned_side[np.arange(len(keep)), side]
+    group = np.where(best > 0, best + 1, np.where(sided, side, BOTH_PAWS))
+    group[~selective] = MIXED
     profile /= np.linalg.norm(profile, axis=1, keepdims=True)
     u, s, _ = np.linalg.svd(profile - profile.mean(0), full_matrices=False)
     points = u[:, :3] * s[:3]
     points /= np.abs(points).max()
-    group = np.where((share >= MIN_SHARE) & (best < len(SHOWN)), best, -1)
     counts = {name: int((group == j).sum()) for j, name in enumerate(SHOWN)}
-    logger.info(f'{len(keep)} tuned, selective {counts}, PCA {(s ** 2 / (s ** 2).sum())[:3]}')
+    logger.info(f'{len(keep)} tuned, {counts}, {(group == BOTH_PAWS).sum()} follow both paws')
+    logger.info(f'PCA variance {(s ** 2 / (s ** 2).sum())[:3].round(2)}')
 
     clip = np.concatenate([
         np.searchsorted(centers, start) + np.arange(CLIP_BINS) for start in CLIP_STARTS
     ])
-    predicted = model.predict(x)[:, keep] * rates[:, keep].std(0) + rates[:, keep].mean(0)
     recorded = rates[clip][:, keep]
-    predicted = np.clip(predicted[clip], 0, None)
+    predicted = np.clip(predicted[clip][:, keep], 0, None)
     peak = np.maximum(recorded.max(0), predicted.max(0)) + 1e-9
     moves = np.stack([traces[name] for name in SHOWN], axis=1)
     low, high = np.percentile(moves, [2, 99], axis=0)
     # the part's own share of tuning colors the mouse when a neuron is selected
-    relative = strength[:, :len(SHOWN)] / strength.max(1, keepdims=True)
+    relative = strength / strength.max(1, keepdims=True)
     out = {
         'parts': list(SHOWN),
         'bin': BIN,
