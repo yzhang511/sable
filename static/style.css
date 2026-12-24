@@ -46,7 +46,7 @@ header.hero { padding: 40px 0 24px; text-align: center; }
 .btn svg { width: 18px; height: 18px; fill: currentColor; }
 
 /* ---------- teaser ---------- */
-.teaser { padding: 8px 0 0; }
+.teaser { padding: 40px 0 0; }
 #teaser-film { display: block; width: 100%; height: auto; border-radius: 12px; background: #090a11; }
 .teaser-gif { display: block; width: 100%; height: auto; }
 .recon-inputs { display: grid; gap: 10px; }
