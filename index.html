@@ -62,15 +62,15 @@
 
 <main class="wrap">
 
-  <!-- Teaser: decoding 3D behavior from neural activity -->
-  <section class="teaser" aria-label="Decoding 3D behavior from neural activity">
-    <video id="teaser-film" width="1920" height="800" muted loop playsinline controls
-           poster="static/sable-probes-light-projection.webp?v=2" aria-label="Decoding 3D mouse behavior from neural activity" aria-describedby="film-description">
-      <source src="static/sable-probes-light-projection.mp4?v=2" type="video/mp4">
-      <a href="static/sable-probes-light-projection.mp4?v=2">Download the decoding video</a>
+  <section class="teaser" aria-label="Decode 3D animal behavior from neural activity with SABLE">
+    <video id="teaser-film" width="1920" height="800" muted loop playsinline disablepictureinpicture
+           poster="static/sable-probes-light-projection.webp?v=3" aria-label="SABLE decoding animation" aria-describedby="film-description">
+      <source src="static/sable-probes-light-projection.mp4?v=3" type="video/mp4">
+      <source src="static/sable-probes-light-projection.webm?v=3" type="video/webm">
+      <img src="static/sable-probes-light-projection.webp?v=3" alt="SABLE decoding neural activity into 3D mouse behavior">
     </video>
-    <p id="film-description" hidden>Recorded neural activity streams as points gradually appear to form a 3D mouse.
-      Two cameras project the cloud into left and right decoded views.</p>
+    <p id="film-description" hidden>Neural activity flows into SABLE latent embeddings. A 3D Gaussian decoder
+      reconstructs a mouse on a wheel, then two cameras show the decoded left and right views.</p>
   </section>
 
   <section class="insight" aria-label="Key idea">
