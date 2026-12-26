@@ -217,18 +217,20 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   const video = element('video').getContext('2d');
   const recorded = new Image();
   recorded.src = 'static/images/ibl/dec-recorded.webp';
-  const detailClips = {};
+  let mouthClip;
   const partButtons = fig.querySelectorAll('#dec-parts button');
   let motion, region = 'Paws', previous = -1;
   function selectRegion(name) {
     region = name;
     const tongue = name === 'Tongue';
     element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
-    const clip = detailClips[name];
+    const clip = tongue ? mouthClip : data;
     if (clip && model.data !== clip) model.setSession(clip, 0);
-    // Both clouds are centered on the recorded crop in left-camera coordinates.
-    if (clip) model.zoom = clip.meta.zoom;
-    model.yaw = model.pitch = 0;
+    model.pivot = tongue ? [0, 0, 0] : [0, -.32, -.21];
+    model.zoom = tongue ? clip.meta.zoom : 10;
+    model.pointScale = tongue ? 1 : model.zoom / 3.5;
+    model.yaw = tongue ? 0 : Math.PI / 2;
+    model.pitch = tongue ? 0 : -.15;
     model.dirty = true;
     partButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
     previous = -1;
@@ -268,28 +270,24 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     element('cursor').setAttribute('transform', 'translate(' + (30 + step*20) + ' 0)');
     const [x,y,size] = series.box;
     video.drawImage(recorded, x, y + 320*index, size, size, 0, 0, 320, 320);
-    if (!detailClips[region]) return;
     model.setFrame(index, false);
     model.render();
     model.dirty = false;
   }
   function initDetail() {
-    for (const button of partButtons) {
-      const name = button.textContent;
-      const file = name === 'Tongue' ? 'dec-mouth' : 'dec-paws';
-      loadClip('static/data/' + file + '.json').then(clip => {
-        if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
-          info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
-          throw new Error('Mismatched ' + name + ' frames');
-        }
-        detailClips[name] = clip;
-        button.disabled = false;
-        if (name === region) selectRegion(name);
-      }).catch(err => {
-        button.title = name + ' reconstruction unavailable';
-        console.warn(err);
-      });
-    }
+    model.setSession(data, 0);
+    const tongueButton = fig.querySelector('#dec-parts button[disabled]');
+    loadClip('static/data/dec-mouth.json').then(clip => {
+      if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
+        info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
+        throw new Error('Mismatched mouth frames');
+      }
+      mouthClip = clip;
+      tongueButton.disabled = false;
+    }).catch(err => {
+      tongueButton.title = 'Mouth reconstruction unavailable';
+      console.warn(err);
+    });
     data.meta.frames.forEach((frame,i) => {
       if (!frame.bin) trial.add(new Option('Trial ' + frame.trial, i));
     });
