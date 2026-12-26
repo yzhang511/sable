@@ -267,6 +267,8 @@
       b.setAttribute('aria-pressed', +b.dataset.part === part);
     });
     $('about').textContent = paw ? '' : 'left camera';
+    $('activity-title').textContent = neuron < 0 ? 'Neural activity' : 'Neural activity from 1 selected neuron';
+    $('which').hidden = neuron >= 0;
     $('which').textContent = neuron < 0 ? 'recorded' : '';
     draw();
   }
