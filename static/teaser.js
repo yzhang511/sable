@@ -243,19 +243,24 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   trial.onchange = () => jump(Number(trial.value));
   seek.oninput = () => jump(Number(trial.value) + Number(seek.value));
 
-  element('align').onchange = () => {
-    previous = -1;
-    if (data) drawAll();
-  };
+  // Round each bend with a quadratic through adjacent midpoints. At each
+  // interior sample this weights the previous, current and next values 1:6:1.
+  function smoothTrace(values, offset, ceiling) {
+    const y = values.map(v => 128 - (v + offset) * 112 / ceiling);
+    let path = `M50 ${y[0]} L60 ${(y[0] + y[1]) / 2}`;
+    for (let i = 1; i < y.length - 1; i++) {
+      const x = 50 + i * 20;
+      path += ` Q${x} ${y[i]} ${x + 10} ${(y[i] + y[i+1]) / 2}`;
+    }
+    return path + ` L210 ${y[y.length - 1]}`;
+  }
   function trace(start, series) {
     // One least-squares vertical shift per region across all trials.
     // Trial boundaries have no frame difference. Leave the raw samples intact.
     const gaps = series.recorded.flatMap((v, i) =>
       v == null || series.decoded[i] == null ? [] : [v - series.decoded[i]]);
-    const shift = gaps.reduce((sum, v) => sum + v, 0) / gaps.length;
-    const offset = element('align').checked ? shift : 0;
+    const offset = gaps.reduce((sum, v) => sum + v, 0) / gaps.length;
     const label = (offset > 0 ? '+' : '') + offset.toFixed(2);
-    element('offset').textContent = offset ? label : '(raw)';
     element('legend').lastElementChild.textContent = '━ Decoded' + (offset ? ' ' + label : '');
     const ceiling = Math.ceil(Math.max(...series.recorded, Math.max(...series.decoded) + offset) / 5) * 5;
     let svg = '';
@@ -264,8 +269,9 @@ document.querySelectorAll('.loop').forEach(function (fig) {
       svg += `<path d="M30 ${y}H210" stroke="var(--line)"/><text x="25" y="${y+4}" text-anchor="end">${tick}</text>`;
     }
     for (const [key, color] of [['recorded','accent'], ['decoded','sable']]) {
-      const points = series[key].slice(start+1, start+10).map((v,i) => [50+i*20,128-(v + (key === 'decoded' ? offset : 0))*112/ceiling]);
-      svg += `<polyline points="${points.join(' ')}" fill="none" stroke="var(--${color})" stroke-width="2.5"/>`;
+      const trialValues = series[key].slice(start + 1, start + 10);
+      const path = smoothTrace(trialValues, key === 'decoded' ? offset : 0, ceiling);
+      svg += `<path d="${path}" fill="none" stroke="var(--${color})" stroke-width="2.5" stroke-linecap="round"/>`;
     }
     element('trace').querySelector('svg').innerHTML = `<g fill="var(--muted)" font-size="11">${svg}
       <text x="30" y="145">0 s</text><text x="210" y="145" text-anchor="end">0.9 s</text></g>
