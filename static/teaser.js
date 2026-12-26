@@ -427,9 +427,11 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     }
     // Place the tread under the paws in the rotating Encoding view only.
     var enc = res[1], lift = Math.round(.11 / enc.meta.scale), forward = Math.round(.04 / enc.meta.scale);
+    var right = Math.round(.08 / enc.meta.scale);
     enc.frames.forEach(function (frame) {
       var xyz = frame.xyz.slice();
       for (var i = 3 * enc.meta.wheel_start; i < xyz.length; i += 3) {
+        xyz[i] += right;
         xyz[i+1] += lift;
         xyz[i+2] += forward;
       }
