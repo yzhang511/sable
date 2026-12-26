@@ -25,7 +25,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth, pawIds, torso;
+  var data, view, labels, ranks = [], clip, mouth, pawIds, pawClip;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -228,7 +228,7 @@
   function select(j, n) {
     var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var paw = isPaw(j) && n == null;
-    var next = close ? mouth : clip;
+    var next = paw ? pawClip : close ? mouth : clip;
     view.pivot = paw ? [0.02, -0.43, -0.1] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
     view.zoom = paw ? 5.8 : close ? mouth.meta.zoom : 3.6;
     view.pointScale = paw ? view.zoom / 3.5 : 1;
@@ -259,10 +259,6 @@
       var next = frame + 1;
       if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
       view.setBlend(frame, next, t - frame);
-      // Hold the body still while the tracked paws and wheel follow the recording.
-      view.cur.set(torso.xyz);
-      view.lum.set(torso.lum);
-      view.fade.fill(1, 0, torso.lum.length);
       interpolatePaws(frame, next, t - frame);
     } else {
       view.setFrame(frame, false);
@@ -341,6 +337,31 @@
     });
   }
 
+  // Filter jitter only where the same sample stays on a nearby surface.
+  // Keep the recorded motion at occlusions, fast movements and trial cuts.
+  function smoothBody(source) {
+    var limit = Math.pow(0.065 / source.meta.scale, 2);
+    return source.frames.map(function (frame, k, frames) {
+      var xyz = frame.xyz.slice(), lum = frame.lum.slice();
+      [frames[k - 1], frames[k + 1]].forEach(function (neighbor) {
+        if (!neighbor || neighbor.info.trial !== frame.info.trial) return;
+        for (var i = 0; i < labels.length; i++) {
+          if (isPaw(labels[i] - 1) || frame.lum[i] < 16 || neighbor.lum[i] < 16) continue;
+          var j = 3 * i, a = frame.xyz, b = neighbor.xyz;
+          var dx = b[j] - a[j], dy = b[j+1] - a[j+1], dz = b[j+2] - a[j+2];
+          var distance2 = dx*dx + dy*dy + dz*dz;
+          if (distance2 >= limit) continue;
+          var weight = 0.2 * (1 - distance2 / limit);
+          xyz[j] += Math.round(weight * dx);
+          xyz[j+1] += Math.round(weight * dy);
+          xyz[j+2] += Math.round(weight * dz);
+          lum[i] += Math.round(weight * (neighbor.lum[i] - frame.lum[i]));
+        }
+      });
+      return Object.assign({}, frame, { xyz: xyz, lum: lum });
+    });
+  }
+
   // Monotone cubic interpolation eases changes in velocity without overshoot.
   function tangent(a, b) { return a*b > 0 ? 2*a*b/(a+b) : 0; }
   function interpolatePaws(k, next, t) {
@@ -375,11 +396,7 @@
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       // Keep the neuron viewer's point sizing local to this panel.
       clip = Object.assign({}, clip, { frames: trackedFrames(clip, new Int16Array(res[3])), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
-      var reference = clip.frames[1], end = clip.meta.rig_start;
-      torso = {
-        xyz: Float32Array.from(reference.xyz.subarray(0, 3 * end), function (x) { return x * clip.meta.scale; }),
-        lum: reference.lum.subarray(0, end)
-      };
+      pawClip = Object.assign({}, clip, { frames: smoothBody(clip) });
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
