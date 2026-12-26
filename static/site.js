@@ -68,7 +68,7 @@
     });
     el.appendChild(plot);
     if (o.axis) {
-      el.insertAdjacentHTML('afterbegin', '<span class="vb-axis">' + o.axis + ' <span class="vb-axis-arrow" aria-label="Higher = better neural prediction">↑</span></span>');
+      el.insertAdjacentHTML('afterbegin', '<span class="vb-axis"><span class="vb-axis-text">' + o.axis + '</span><span class="vb-axis-arrow" aria-label="Higher = better neural prediction">↑</span></span>');
       bindTip(el.querySelector('.vb-axis-arrow'), 'Higher = better neural prediction');
     }
   }
