@@ -1,12 +1,11 @@
-/* SABLE project page. Same visual language as the NeuroLens page (black, Inter, lavender title),
-   with SABLE's own accent: the amber used for SABLE in the paper's figures. */
+/* SABLE project page — blue and amber accents. */
 :root {
   color-scheme: light;
   --bg: #ffffff; --fg: #191a23; --muted: #565b6b; --line: #dcdfe7;
-  --accent: #6342bd; --accent-soft: #f0ebff; --card: #f8f9fc; --card-2: #eceef5;
+  --accent: #2861b5; --accent-soft: #eaf2ff; --card: #f8f9fc; --card-2: #eceef5;
   --sable: #D27C30; --sable-2: #994609; --dino: #4E86E0; --base: #4a4e5c; --base-2: #5d6170;
   --grid: #dfe2ea; --zero: #9297a5;
-  --cam-l: #6342bd; --cam-r: #f6a862;
+  --cam-l: var(--accent); --cam-r: #f6a862;
 }
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; background: var(--bg); }
@@ -123,10 +122,12 @@ section.insight { padding-top: clamp(36px, 5vw, 60px); }
 .insight ol { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; column-gap: 72px; }
 .insight li { position: relative; margin: 0; text-align: center; font-size: 0.95rem; line-height: 1.4; text-wrap: balance; }
 .insight li b { display: block; font-size: clamp(1.05rem, 0.9rem + 0.45vw, 1.25rem); font-weight: 700; line-height: 1.3; color: var(--accent); }
+.insight li:nth-child(2) b { color: var(--sable-2); }
+
 .insight span { display: block; margin-top: 2px; color: var(--muted); }
 .insight li + li::before { content: '→'; content: '→' / ''; position: absolute; right: 100%; top: 50%; width: 72px; transform: translateY(-50%); text-align: center; font-size: 1.4rem; line-height: 1; color: var(--sable); }
 .insight p { margin: 28px auto 0; text-align: center; font-size: clamp(1.1rem, 0.95rem + 0.5vw, 1.35rem); line-height: 1.4; text-wrap: balance; }
-.insight p b { font-weight: 700; color: var(--sable-2); }
+.insight p b { font-weight: 700; color: var(--accent); }
 @media (max-width: 720px) {
   .insight ol { grid-template-columns: minmax(0, 26em); justify-content: center; row-gap: 40px; }
   .insight li + li::before { content: '↓'; content: '↓' / ''; right: auto; left: 0; width: 100%; top: -20px; }

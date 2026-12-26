@@ -14,7 +14,7 @@
   var MANIFEST_URL = 'static/data/clouds.json?v=1';
   var MIN_LUM = 16;
   var GRID_STEP = 0.0125;  // world spacing of neighbouring grid points (normalized cloud ~2 wide)
-  var TINT = [[185, 166, 255], [246, 168, 98]];  // left camera (lavender), right camera (amber)
+  var TINT = [[100, 166, 255], [246, 168, 98]];  // left camera (blue), right camera (amber)
   var manifestPromise = null;
   var sessionCache = {};
 
