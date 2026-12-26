@@ -223,7 +223,6 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   function selectRegion(name) {
     region = name;
     const tongue = name === 'Tongue';
-    element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
     const clip = tongue ? mouthClip : data;
     if (clip && model.data !== clip) model.setSession(clip, 0);
     model.pivot = tongue ? [-.17, -.12, -.10] : [0, -.32, -.21];

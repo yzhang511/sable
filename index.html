@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=12">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=57">
+  <link rel="stylesheet" href="static/style.css?v=58">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -153,15 +153,14 @@
               </div>
             </div>
             <div class="bt-grid">
-              <div class="loop-panel"><div class="loop-head">Recorded video <small>Left</small></div>
+              <div class="loop-panel"><div class="loop-head">Recorded video</div>
                 <div class="loop-stage"><canvas id="dec-video" width="320" height="320" aria-label="Recorded mouse"></canvas></div></div>
-              <div class="loop-panel"><div class="loop-head">Decoded 3D <small>Fixed view</small></div>
+              <div class="loop-panel"><div class="loop-head">Decoded 3D</div>
                 <div class="loop-stage cloud-bg"><canvas id="dec-model" aria-label="Mouse decoded from spikes"></canvas></div></div>
-              <div class="loop-panel"><div class="loop-head">Image change <small>Left</small></div>
+              <div class="loop-panel"><div class="loop-head" id="dec-legend"><span>━ Recorded</span><span>━ Decoded</span></div>
                 <div class="loop-stage" id="dec-trace">
-                  <div><span>━ Recorded</span> <span>━ Decoded</span></div>
                   <svg viewBox="0 0 220 150" role="img" aria-label="Mean absolute pixel change over one second"></svg>
-                  <small id="dec-measure">Mean pixel change per 0.1 s</small>
+                  <small>Mean pixel change per 0.1s</small>
                 </div></div>
             </div>
             <div class="dec-controls"><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
@@ -206,7 +205,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=44"></script>
-<script src="static/teaser.js?v=83"></script>
+<script src="static/teaser.js?v=84"></script>
 <script src="static/body_tuning.js?v=27"></script>
 <script src="static/site.js?v=20"></script>
 </body>
