@@ -131,7 +131,7 @@
   // encoding (Fig. 4B)
   var ENC = [
     { name: 'DINOv3', note: '2D behavioral semantics with strong visual pretraining', v: 0.153 },
-    { name: 'SABLE w/o 3D supervision', note: 'Same architecture without 3D supervision', v: 0.168, hatch: true },
+    { name: 'SABLE w/o 3D supervision', note: 'Same architecture without 3D supervision', v: 0.168 },
     { name: 'SABLE', note: '3D behavioral structure', v: 0.182, ours: true }
   ];
   function drawEnc() {
