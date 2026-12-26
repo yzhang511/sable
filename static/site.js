@@ -31,7 +31,17 @@
   /* ---------- tabs ---------- */
   var tabs = all('[data-tab]');
   var onTab = {};
+  // Match corresponding cards even when headings wrap or the cards stack.
+  var decodeCards = all('#dec-grid > .chart-card');
+  window.addEventListener('resize', function () {
+    decodeCards.forEach(function (card) { card.style.minHeight = ''; });
+  });
   function openTab(name) {
+    if (name === 'decoding' && !$('encoding').hidden) {
+      all('#encoding .enc-grid > .chart-card').forEach(function (card, i) {
+        decodeCards[i].style.minHeight = card.getBoundingClientRect().height + 'px';
+      });
+    }
     tabs.forEach(function (t) {
       var on = t.dataset.tab === name;
       t.setAttribute('aria-selected', on); t.tabIndex = on ? 0 : -1;
