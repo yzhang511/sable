@@ -163,13 +163,13 @@ section { padding-top: clamp(64px, 8vw, 112px); scroll-margin-top: 12px; }
 .lab .loop { display: block; margin: 0; }
 .lab .loop-row + .enc-grid { margin-top: clamp(20px, 2.4vw, 28px); }
 .lab { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
-.tabs { display: flex; gap: 4px; padding: 6px; background: var(--card-2); border-bottom: 1px solid var(--line); overflow-x: auto; }
-.tabs button { border: 0; background: transparent; color: var(--muted); font-weight: 600; font-size: 0.92rem; padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+.tabs { display: flex; gap: 4px; padding: 6px; background: var(--accent-soft); border-bottom: 1px solid var(--line); overflow-x: auto; }
+.tabs button { border: 0; background: transparent; color: var(--accent); font-weight: 600; font-size: 0.92rem; padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
 @media (max-width: 760px) {
   .tabs button { flex: 1; white-space: normal; text-wrap: balance; padding: 8px 6px; font-size: .84rem; }
 }
-.tabs button:hover { color: var(--fg); }
-.tabs button[aria-selected="true"] { background: var(--fg); color: var(--bg); }
+.tabs button:hover { background: #d9e8ff; color: #174989; }
+.tabs button[aria-selected="true"] { background: var(--accent); color: var(--bg); }
 .panel { padding: clamp(14px, 2.4vw, 26px); }
 .panel-head h3 { margin: 0; font-size: 1.25rem; letter-spacing: -0.01em; }
 .panel-head p { margin: 6px 0 16px; color: var(--muted); font-size: 0.95rem; max-width: 52em; }
