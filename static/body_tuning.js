@@ -291,6 +291,25 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
+  // Trim only the stationary lip surface in the close-up. The encoding
+  // animation and the other part views keep the unmodified luminance.
+  function mouthCutaway() {
+    var xyz = clip.frames[0].xyz, scale = clip.meta.scale, hidden = [];
+    for (var i = 0; i < labels.length; i++) {
+      if (labels[i] !== 3) continue;
+      var k = 3 * i, x = xyz[k] * scale, y = xyz[k+1] * scale, z = xyz[k+2] * scale;
+      if (((x-.095)/.054)**2 + ((y-.064)/.011)**2 + ((z-.255)/.055)**2 > 1) continue;
+      if (clip.frames.every(function (f) {
+        return f.xyz[k] === xyz[k] && f.xyz[k+1] === xyz[k+1] && f.xyz[k+2] === xyz[k+2];
+      })) hidden.push(i);
+    }
+    return clip.frames.map(function (frame) {
+      var lum = frame.lum.slice();
+      hidden.forEach(function (i) { lum[i] = 0; });
+      return lum;
+    });
+  }
+
   function start() {
     Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1];
@@ -305,8 +324,13 @@
       });
       view = new Cloud.View(mouse, { yaw: 0, pitch: -0.24, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
       mouse.style.touchAction = pca.style.touchAction = 'pan-y';
+      var cutaway = mouthCutaway();
       var render = view.render;
-      view.render = function () { render.call(view); if (view.zbuf && mouse.width) { paintParts(); } };
+      view.render = function () {
+        view.lum = view.zoom > 4 ? cutaway[view.frameIdx] : clip.frames[view.frameIdx].lum;
+        render.call(view);
+        if (view.zbuf && mouse.width) paintParts();
+      };
       view.setSession(clip, 0);
 
       $('status').hidden = true;
