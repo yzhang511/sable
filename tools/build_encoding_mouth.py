@@ -12,15 +12,22 @@ from scipy.ndimage import gaussian_filter, median_filter
 
 out = Path('static/data')
 source = json.loads((out / 'teaser_video.json').read_text())
-left, top, size = 21, 72, 76
+left, top, size = 25, 72, 76
 # Visible extensions toward the spout, traced in the 320px left camera.
 # Stop at the lip and exclude the reflective metal tip.
 extensions = {
-    1: [(67,117),(74,118),(79,127),(79,136),(76,139),(73,139),(73,133),(66,124)],
-    3: [(65,115),(74,117),(74,125),(66,125),(64,122)],
-    17: [(70,119),(75,119),(77,127),(73,127),(70,125)],
-    29: [(64,117),(72,117),(74,127),(69,126),(64,123)],
-    37: [(64,116),(72,117),(73,125),(67,125),(64,123)],
+    1: [(72,130),(80,131),(79,137),(76,139),(73,139),(73,134)],
+    2: [(73,124),(80,126),(79,129),(75,128)],
+    3: [(74,125),(81,126),(81,130),(76,130)],
+    17: [(76,127),(84,128),(84,132),(79,132)],
+    18: [(73,126),(82,128),(82,132),(76,132)],
+    19: [(73,124),(81,125),(80,129),(75,128)],
+    27: [(75,126),(82,127),(81,130),(77,130)],
+    28: [(73,126),(80,126),(80,131),(75,130)],
+    29: [(71,127),(81,128),(81,134),(77,135),(73,133)],
+    37: [(73,125),(81,126),(81,130),(75,129)],
+    38: [(72,125),(81,126),(80,130),(75,129)],
+    39: [(73,126),(81,127),(80,131),(75,130)],
 }
 # A fixed jittered grid avoids aliasing and flicker when the frame changes.
 rng = np.random.default_rng(47)
@@ -31,6 +38,11 @@ n = len(x)
 blob = bytearray(n)
 scale = 1 / 8192
 rows = []
+# One camera plane for all trials. Perspective cancels the per-point depth.
+uv = (np.column_stack((x, y)) + offset + .5 - size/2) / size
+u, v = np.meshgrid(np.arange(size)+left, np.arange(size)+top)
+tube = (v >= 123) & (u <= np.minimum(72, v - 56))
+
 for trial in dict.fromkeys(f['trial'] for f in source['frames']):
     prefix = source['source_session'][:4]
     with np.load(Path(sys.argv[1]) / f'video_{prefix}_t{trial}.npz') as archive:
@@ -41,35 +53,28 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
     for b, pose, xyz, image in zip(bins, poses, points, images):
         # Recenter the camera rays on the same crop as the recorded video.
         camera = (xyz - pose[:3, 3]) @ pose[:3, :3]
-        rays = camera / camera[..., 2:]
-        center = rays[top + size//2, left + size//2]
         crop = np.s_[top:top+size, left:left+size]
         depth = camera[crop][..., 2]
         light = image[crop].astype(float)
         # Reject isolated depth spikes, excluding dark background from smoothing.
-        mask = light > 29
+        mask = (light > 29) & ~tube
         weight = gaussian_filter(mask.astype(float), 2.0)
         depth = gaussian_filter(median_filter(depth, 7) * mask, 2.0) / np.maximum(weight, .001)
         # The viewer's camera is 5.4 units from its pivot.
         d = depth[y, x] * (5.4 / .88)
-        uv = rays[crop][y, x, :2] - center[:2]
-        uv += offset * (rays[0, 1, 0] - rays[0, 0, 0])
+        d = np.clip(d, 1.5, 7.9)
         coords = np.column_stack((uv[:, 0]*d, -uv[:, 1]*d, 5.4-d))
         lum = np.where(mask[y, x], np.maximum(16, light[y, x]*.70), 0).astype('u1')
         coords[lum == 0] = 0
-        # Follow the leading edge of the muzzle. The whisker pad is a
-        # regional proxy because individual hairs are below crop resolution.
+        # Follow the snout edge and select only visible strands outside it.
         edge = np.argmax(mask[14:24], axis=1)
         nx = int(np.median(edge)) + 4
         ny = int(np.argmin(np.convolve(edge, np.ones(3), mode='valid'))) + 15
-        face = {}
-        for name, cx, cy, rx, ry in [('nose', nx, ny, 6, 6),
-                                     ('whiskers', nx+15, ny+5, 10, 8)]:
-            region = ((x-cx)/rx)**2 + ((y-cy)/ry)**2 < 1
-            face[name] = np.flatnonzero(region & (lum > 0)).tolist()
-        # Include visible fine whiskers below the nose, above the spout.
+        nose = (x-nx)**2 + (y-ny)**2 < 36
         hairs = (x+left >= 33) & (x+left <= 54) & (y+top >= 98) & (y+top <= 114)
-        face['whiskers'].extend(np.flatnonzero(hairs & (lum > 0)).tolist())
+        hairs &= x+left < 46 + .75*(y+top-98)
+        face = {name: np.flatnonzero(region & (lum > 0)).tolist()
+                for name, region in [('nose', nose), ('whiskers', hairs)]}
         if len(rows) in extensions:
             outline = Image.new('L', (size, size))
             ImageDraw.Draw(outline).polygon([(u-left, v-top) for u,v in extensions[len(rows)]], fill=1)
@@ -79,8 +84,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         blob.extend(np.rint(coords/scale).clip(-32767,32767).astype('<i2').tobytes())
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
-focal = 1 / (rays[0, 1, 0] - rays[0, 0, 0])
-meta = dict(session='enc-mouth', version=3, file=str(out/'enc-mouth.bin'), n_points=n,
-            rig_start=n, wheel_start=n, scale=scale, zoom=round(float(focal)/(1.05*size), 4), frames=rows)
+meta = dict(session='enc-mouth', version=4, file=str(out/'enc-mouth.bin'), n_points=n,
+            rig_start=n, wheel_start=n, scale=scale, zoom=1/1.05, frames=rows)
 (out/'enc-mouth.bin').write_bytes(blob)
 (out/'enc-mouth.json').write_text(json.dumps(meta))

@@ -300,7 +300,7 @@
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=3').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=4').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1]; mouth = res[2];
       if (mouth.frames.length !== clip.frames.length || mouth.frames.some(function (f, i) {
         var ref = clip.frames[i].info;
