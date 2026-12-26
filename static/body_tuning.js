@@ -280,12 +280,38 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
+  // Keep these extra samples local to the neuron panel. The encoding
+  // animation shares the original session and its typed arrays.
+  function addTongueSamples(samples) {
+    var count = Math.max.apply(null, Object.values(samples).map(function (row) { return row.length; }));
+    var meta = Object.assign({}, clip.meta, { rig_start: clip.meta.rig_start + count,
+      wheel_start: clip.meta.wheel_start + count, n_points: clip.n + count });
+    var ids = new Uint8Array(meta.n_points);
+    ids.set(clip.viewId, count);
+    var parts = new Uint8Array(labels.length + count);
+    parts.fill(1 + data.parts.indexOf('tongue'), 0, count);
+    parts.set(labels, count);
+    labels = parts;
+    var frames = clip.frames.map(function (frame, k) {
+      var xyz = new Int16Array(meta.n_points * 3), lum = new Uint8Array(meta.n_points);
+      xyz.set(frame.xyz, 3 * count);
+      lum.set(frame.lum, count);
+      (samples[k] || []).forEach(function (point, i) {
+        for (var j = 0; j < 3; j++) xyz[3*i+j] = Math.round(point[j] / meta.scale);
+        lum[i] = point[3];
+      });
+      return Object.assign({}, frame, { xyz: xyz, lum: lum });
+    });
+    clip = { meta: meta, n: meta.n_points, viewId: ids, frames: frames };
+  }
+
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/tongue_samples.json?v=1')]).then(function (res) {
       data = res[0]; clip = res[1];
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
+      addTongueSamples(res[2]);
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
