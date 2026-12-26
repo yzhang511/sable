@@ -237,7 +237,9 @@
   // selected paw. Keep the camera and the mouse in their original positions.
   function turnWheel(source, side) {
     var angle = -2 * PAW_YAW[side], c = Math.cos(angle), s = Math.sin(angle);
-    var x0 = (side ? -.14 : .14) / source.meta.scale, z0 = -.15 / source.meta.scale;
+    var x0 = (side ? -.14 : .14) / source.meta.scale;
+    // Set the left pivot farther back to shift the rotated wheel screen-right.
+    var z0 = (side ? -.15 : -.24) / source.meta.scale;
     var frames = source.frames.map(function (frame) {
       var xyz = frame.xyz.slice();
       for (var i = 3 * source.meta.wheel_start; i < xyz.length; i += 3) {
