@@ -21,7 +21,7 @@
   var NAMES = { 'left paw': 'Left paw', 'right paw': 'Right paw', tongue: 'Tongue', whiskers: 'Whiskers', nose: 'Nose', eyes: 'Eye', ears: 'Left ear' };
   var BOTH = -2;          // group of the neurons that follow both paws alike
   var SEG = 0.1;          // seconds per cloud frame
-  var TOP = 12;           // neurons drawn in the activity panel
+  var TOP = 5;            // neurons drawn in the activity panel
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -127,7 +127,7 @@
   /* ---------- neurons ---------- */
   function drawPca() {
     if (!fit(pca)) return;
-    var ctx = pca.getContext('2d'), w = pca.width, h = pca.height, f = Math.min(w, h) * 1.75;
+    var ctx = pca.getContext('2d'), w = pca.width, h = pca.height, f = Math.min(w * 1.91, h * 2.12);
     var cy = Math.cos(spin.yaw), sy = Math.sin(spin.yaw), cp = Math.cos(spin.pitch), sp = Math.sin(spin.pitch);
     function at(v) {
       var x = v[0] * cy + v[2] * sy, z = -v[0] * sy + v[2] * cy, y = v[1] * cp - z * sp, d = 4.4 - (v[1] * sp + z * cp);
@@ -144,16 +144,16 @@
     });
     projected = data.xyz.map(function (v, i) { return at(v).concat(i); });
     projected.slice().sort(function (a, b) { return b[2] - a[2]; }).forEach(function (q) {
-      var i = q[3], g = data.group[i], size = 5.2 / q[2] * 2 * dpr, both = g === BOTH && isPaw(part), lit = neuron < 0 && (g === part || both);
+      var i = q[3], g = data.group[i], size = 5.7 / q[2] * 2 * dpr, both = g === BOTH && isPaw(part), lit = neuron < 0 && (g === part || both);
       if (both && lit) size *= 0.75;
       ctx.beginPath();
       if (lit) {
         // glow with the neuron's firing rate at this moment
         var v = sample(data.recorded, i);
-        ctx.fillStyle = rgba(groupColor(g), 0.25 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.fillStyle = rgba(groupColor(g), (both ? 0.35 : 0.55) + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
+        ctx.fillStyle = rgba(groupColor(g), 0.31 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.fillStyle = rgba(groupColor(g), (both ? 0.43 : 0.63) + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
       } else {
-        ctx.fillStyle = g === -1 ? 'rgba(146,151,165,.28)' : rgba(groupColor(g), 0.34); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
+        ctx.fillStyle = g === -1 ? 'rgba(146,151,165,.33)' : rgba(groupColor(g), 0.43); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
       }
       ctx.fill();
       if (i === neuron || i === hoverNeuron) {
@@ -173,13 +173,20 @@
   }
 
   /* ---------- movement and firing rates ---------- */
+  // Reserve space between nonconsecutive trials without covering any bins.
+  function binWidth(box) {
+    return (box.w - (data.n_bins / data.trial_bins - 1) * 9 * dpr) / data.n_bins;
+  }
+  function binX(box, bin) {
+    return box.x + bin * binWidth(box) + Math.floor(bin / data.trial_bins) * 9 * dpr;
+  }
   function trace(ctx, values, row, box, color, width) {
     var k = data.trial_bins;
     ctx.strokeStyle = color; ctx.lineWidth = width * dpr; ctx.lineJoin = 'round';
     for (var t = 0; t < data.n_bins; t += k) {
       ctx.beginPath();
       for (var b = 0; b < k; b++) {
-        var x = box.x + (t + b + 0.5) / data.n_bins * box.w, y = box.y + box.h * (1 - values[row * data.n_bins + t + b] / 255);
+        var x = binX(box, t + b + 0.5), y = box.y + box.h * (1 - values[row * data.n_bins + t + b] / 255);
         if (b) ctx.lineTo(x, y); else ctx.moveTo(x, y);
       }
       ctx.stroke();
@@ -204,22 +211,28 @@
       trace(ctx, data.recorded, neuron, low, 'rgba(236,236,241,.85)', 1.3);
       trace(ctx, data.predicted, neuron, low, rgba(color, 1), 2);
     } else {
-      var rows = ranks[part], rh = Math.min(low.h / rows.length, 22 * dpr), cw = low.w / data.n_bins;
-      ctx.fillText('Firing rates of the ' + rows.length + ' most tuned', x, y - 6 * dpr);
+      var rows = ranks[part], rh = Math.min(low.h / rows.length, 22 * dpr), cw = binWidth(low);
+      var heading = 'Firing rates of the ' + rows.length + ' most tuned neurons';
+      if (ctx.measureText(heading).width > W) {
+        ctx.fillText('Firing rates of the ' + rows.length, x, y - 6 * dpr, W);
+        low.y += line; low.h -= line;
+        rh = Math.min(rh, low.h / rows.length);
+        ctx.fillText('most tuned neurons', x, low.y - 6 * dpr, W);
+      } else {
+        ctx.fillText(heading, x, y - 6 * dpr);
+      }
       rows.forEach(function (n, r) {
         for (var b = 0; b < data.n_bins; b++) {
           ctx.fillStyle = rgba(color, 0.04 + 0.96 * data.recorded[n * data.n_bins + b] / 255);
-          ctx.fillRect(low.x + b * cw, low.y + r * rh, cw + 0.5, rh - dpr);
+          ctx.fillRect(binX(low, b), low.y + r * rh, cw + 0.5, rh - dpr);
         }
       });
     }
-    // the four trials were not consecutive
-    ctx.fillStyle = '#000';
-    for (var t = data.trial_bins; t < data.n_bins; t += data.trial_bins) [top, low].forEach(function (b) { ctx.fillRect(x + t / data.n_bins * W - 1.5 * dpr, b.y, 3 * dpr, b.h); });
     ctx.fillStyle = '#9297a5'; ctx.font = 10 * dpr + 'px Inter, sans-serif';
     ctx.fillText(neuron >= 0 ? 'Peak ' + Math.round(data.peak_hz[neuron]) + ' Hz' : '4 one-second trials', x, h - 7 * dpr);
     ctx.textAlign = 'right'; ctx.fillText(clock.toFixed(1) + ' s', w - pad, h - 7 * dpr);
-    ctx.fillStyle = '#fff'; ctx.fillRect(x + clock / (data.n_bins * data.bin) * W - 0.75 * dpr, top.y, 1.5 * dpr, h - top.y - pad - line);
+    ctx.fillStyle = '#fff';
+    [top, low].forEach(function (box) { ctx.fillRect(binX(box, clock / data.bin) - 0.75 * dpr, box.y, 1.5 * dpr, box.h); });
   }
   var partCount = root.querySelectorAll('[data-part]').length;
   function best(n) { return data.tuning[n].indexOf(Math.max.apply(null, data.tuning[n])); }
@@ -243,10 +256,7 @@
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.setAttribute('aria-pressed', neuron < 0 && +b.dataset.part === part);
     });
-    var count = data.group.filter(function (g) { return g === part; }).length;
-    var both = data.group.filter(function (g) { return g === BOTH; }).length;
-    $('count').textContent = neuron < 0 ? (isPaw(part) ? count + ' ' + data.parts[part].split(' ')[0] + ', ' + both + ' both paws' : count + ' tuned to ' + data.parts[part]) : 'click a part to go back';
-    $('about').textContent = close ? 'left camera' : neuron < 0 ? 'click a part' : 'colored by tuning';
+    $('about').textContent = close ? 'left camera' : neuron < 0 ? '' : 'colored by tuning';
     $('which').textContent = neuron < 0 ? 'recorded' : 'one neuron';
     draw();
   }
@@ -300,6 +310,8 @@
     raf = 0;
     if (!visible || document.hidden || !mouse.clientWidth) { last = null; return; }
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
+    // Pause over a neuron so it stays under the pointer while selecting it.
+    if (hoverNeuron < 0) spin.yaw += dt * 0.14;
     clock = (clock + dt) % (data.n_bins * data.bin);
     if (!touched) {
       cycleClock += dt;
