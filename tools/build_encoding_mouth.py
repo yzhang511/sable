@@ -1,4 +1,4 @@
-"""Export Mouse A's left-camera mouth points before the static head rebuild.
+"""Export Mouse A's two-camera muzzle cloud before the static head rebuild.
 
 Run from the site root with the directory of build_teaser_trials.py trial archives.
 """
@@ -29,72 +29,101 @@ extensions = {
     38: [(72,125),(81,126),(80,130),(75,129)],
     39: [(73,126),(81,127),(80,131),(75,130)],
 }
-# A fixed jittered grid avoids aliasing and flicker when the frame changes.
-rng = np.random.default_rng(47)
-y, x = np.mgrid[:size:1, :size:1].reshape(2, -1)
-# Subpixel sampling breaks up horizontal lines without changing frame alignment.
-offset = rng.uniform(-.38, .38, (len(x), 2))
-# Use the same subset throughout playback to avoid shimmering.
-keep = rng.random(len(x)) < .65
-n = len(x)
-blob = bytearray(n)
-scale = 1 / 4096
-rows = []
-# Register each trial to the same crop.
-uv = (np.column_stack((x, y)) + offset + .5 - [38, 62]) / 76
-u, v = np.meshgrid(np.arange(size)+left, np.arange(size)+top)
-tube = (v >= 123) & (u <= np.minimum(72, v - 56))
 
-for trial in dict.fromkeys(f['trial'] for f in source['frames']):
-    prefix = source['source_session'][:4]
-    with np.load(Path(sys.argv[1]) / f'video_{prefix}_t{trial}.npz') as archive:
-        poses = archive['pose'][:, 0]
-        points = archive['xyz'].reshape(-1, 2, 320, 320, 3)[:, 0]
-        images = archive['images'][:, 0]
-        bins = archive['bins']
-    for b, pose, xyz, image in zip(bins, poses, points, images):
-        # Recenter the camera rays on the same crop as the recorded video.
-        camera = (xyz - pose[:3, 3]) @ pose[:3, :3]
-        crop = np.s_[top:top+size, left:left+size]
-        depth = camera[crop][..., 2]
-        light = image[crop].astype(float)
-        # Reject isolated depth spikes, excluding dark background from smoothing.
-        mask = (light > 29) & ~tube
-        weight = gaussian_filter(mask.astype(float), 2.0)
-        depth = gaussian_filter(median_filter(depth, 7) * mask, 2.0) / np.maximum(weight, .001)
-        # The viewer's camera is 5.4 units from its pivot.
-        # Register depth against the cheek, limiting silhouette outliers.
-        cheek = depth[36:52, 40:60]
-        reference = np.median(cheek[cheek > 0])
-        z = 1.35 * np.tanh(9 * (reference - depth[y, x]) / reference)
-        d = 5.4 - z
-        coords = np.column_stack((uv[:, 0]*d, -uv[:, 1]*d, 5.4-d))
-        lum = np.where(mask[y, x], np.maximum(16, light[y, x]*.70), 0).astype('u1')
-        # Preserve thin strands and the lick tip at their native density.
-        fine = ((v[y,x] >= 98) & (u[y,x] < 55)) | ((v[y,x] >= 125) & (u[y,x] <= 81))
-        lum[~(keep | fine)] = 0
-        visible = lum > 0
-        lum[visible] = np.clip(lum[visible].astype(float) + 30*z[visible] + 14, 16, 150)
-        coords[~visible] = 0
-        # Follow the snout edge and select only visible strands outside it.
-        edge = np.argmax(mask[38:48], axis=1)
-        nx = int(np.median(edge)) + 4
-        ny = int(np.argmin(np.convolve(edge, np.ones(3), mode='valid'))) + 39
-        nose = (x-nx)**2 + (y-ny)**2 < 36
-        hairs = (x+left >= 33) & (x+left <= 54) & (y+top >= 98) & (y+top <= 114)
-        hairs &= x+left < 46 + .75*(y+top-98)
-        face = {name: np.flatnonzero(region & (lum > 0)).tolist()
-                for name, region in [('nose', nose), ('whiskers', hairs)]}
-        if len(rows) in extensions:
-            outline = Image.new('L', (size, size))
-            ImageDraw.Draw(outline).polygon([(u-left, v-top) for u,v in extensions[len(rows)]], fill=1)
-            face['tongue'] = np.flatnonzero(np.asarray(outline)[y,x] & (lum > 0)).tolist()
-        blob.extend(bytes(-len(blob) % 2))
-        rows.append(dict(face=face, trial=trial, bin=int(b), xyz_offset=len(blob), lum_offset=len(blob)+6*n))
-        blob.extend(np.rint(coords/scale).clip(-32767,32767).astype('<i2').tobytes())
-        blob.extend(lum.tobytes())
-assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
-meta = dict(session='enc-mouth', version=6, file=str(out/'enc-mouth.bin'), n_points=n,
-            rig_start=n, wheel_start=n, scale=scale, zoom=1.15, frames=rows)
+# Use the same reference pose for all frames of this head-fixed animal.
+archives = [np.load(Path(sys.argv[1])/f'video_4b00_t{t}.npz')
+            for t in dict.fromkeys(f['trial'] for f in source['frames'])]
+poses = archives[0]['pose'][5]
+flip = np.array([1,-1,-1])
+forward = (poses[:,:3,3].mean(0)*flip - [.07488936,.07174269,-.52988866])
+forward[1] = 0
+forward /= np.linalg.norm(forward)
+rot = np.stack([np.cross([0,1,0],forward),[0,1,0],forward]).T
+rng = np.random.default_rng(47)
+scale = 1/8192
+views = []
+for side,(left,top,nx,ny) in enumerate([(25,48,48,89),(212,55,291,96)]):
+    u,v = np.meshgrid(np.arange(size)+left,np.arange(size)+top)
+    light = np.concatenate([a['images'][:,side] for a in archives])[:,top:top+size,left:left+size]
+    raw = np.concatenate([a['xyz'].reshape(-1,2,320,320,3)[:,side,top:top+size,left:left+size] for a in archives])
+    origins = np.concatenate([a['pose'][:,side,:3,3] for a in archives])
+    vectors = raw-origins[:,None,None]
+    depth = np.linalg.norm(vectors,axis=-1)
+    rays = (vectors[5]/depth[5,...,None])*flip @ rot
+    sign = 1 if side==0 else -1
+    back = sign*(u-nx)
+    below = v-ny
+    tube = ((v>=123)&(u<=np.minimum(72,v-56)) if side==0 else
+            (v>=129)&(u>=np.maximum(273,412-v)))
+    mask = (light>29)&~tube
+    cheek = (back>17)&(back<35)&(abs(below)<10)
+    depth /= np.median(depth[:,cheek],axis=1)[:,None,None]
+    smooth = median_filter(depth,(1,5,5))
+    weight = gaussian_filter(mask.astype(float),(0,2,2))
+    smooth = gaussian_filter(smooth*mask,(0,2,2))/np.maximum(.001,weight)
+    tip = (abs(back)<4)&(abs(below)<4)
+    origin = np.median(rays[tip]*np.median(smooth[:,tip],axis=0)[:,None],axis=0)
+    # Limit depth swings at the silhouette, where the decoder sees background.
+    mid = origin[0]/rays[...,0]
+    d = np.clip(smooth,mid-.18,mid+.004)
+    # Estimate a robust depth field across the registered head.
+    stable = np.ma.median(np.ma.array(d,mask=~mask),axis=0).filled(np.nan)
+    good = np.isfinite(stable)
+    baseline = gaussian_filter(np.where(good,stable,0),5)/np.maximum(gaussian_filter(good.astype(float),5),.00001)
+    delta = np.clip(d-baseline,-.012,.012)
+    d = baseline + .35*gaussian_filter(delta,(0,2,2))
+    coords = (rays*d[...,None]-origin)*12
+    # Distribute samples continuously from the silhouette to each cheek.
+    solid = gaussian_filter(mask.astype(float),(0,2,2))>.49
+    edge = np.argmax(solid if side==0 else solid[:,:,::-1],axis=2)
+    edge = np.where(solid.any(axis=2),edge,0)
+    edge = np.where(side==0,edge,size-1-edge)
+    edge = gaussian_filter(edge.astype(float),(0,1.2))
+    # Keep isolated strands and the wheel from displacing the cheek boundary.
+    edge = np.where(below[:,0]<28, np.median(edge,axis=0), edge)
+    across = np.maximum(0,sign*(u-left-edge[:,:,None]))
+    width = .013*across + .16*(1-np.exp(-across/10))
+    width *= 1-.32*np.clip((below-25)/13,0,1)
+    lateral = np.maximum(0,sign*coords[...,0])
+    blend = np.clip(across/30,0,1)
+    coords[...,0] = sign*(width + .23*blend*(lateral-width))
+    coords[...,2] = .65*coords[...,2] - .35*(.02*back + .006*abs(below))
+    coords[...,1] = -.023*below + .15*(coords[...,1]+.023*below)
+    # Shared depth along the center seam, fading to measured cheek depths.
+    ridge = -.011*np.abs(below) - .012*np.maximum(below-12,0) - .012*across
+    coords[...,2] = ridge + .68*blend * (coords[...,2]-ridge)
+    coords += rng.uniform(-.009,.009,(size,size,3))
+    nose = (back**2+below**2)<38
+    hairs = (below>=9)&(below<=26)&(back<.75*(below-9)-2)&(back>-20)
+    keep = (rng.random(u.shape)<.57)|hairs|((below>33)&(back<36))
+    # Retain the camera silhouette of fine strands and the moving lower lip.
+    coords[:,hairs,0] += sign*.018*np.maximum(0,.75*(below[hairs]-9)-back[hairs]-3)
+    coords[:,hairs,2] += .012*np.maximum(0,.75*(below[hairs]-9)-back[hairs]-3)
+    mask &= keep & (back>-16) & (below<53)
+    mask &= ~((below>37)&(back>43))
+    mask &= ~((below>43)&(back>34))
+    mask &= ~((below>29)&(back<10))
+    lum = np.where(mask,np.clip(light*.48+23,16,109),0).astype('u1')
+    views.append((coords[:,keep],lum[:,keep],nose[keep],hairs[keep],u[keep],v[keep]))
+ids = np.concatenate([np.full(len(a[2]),side,'u1') for side,a in enumerate(views)])
+points,lum,nose,hairs,u,v = [np.concatenate(pair,axis=1 if i<2 else 0) for i,pair in enumerate(zip(*views))]
+n = len(ids)
+blob = bytearray(ids.tobytes())
+rows = []
+for k,f in enumerate(source['frames']):
+    valid = lum[k]>0
+    face = {name: np.flatnonzero(region & valid).tolist() for name,region in [('nose',nose),('whiskers',hairs)]}
+    if k in extensions:
+        outline = Image.new('L',(320,320))
+        ImageDraw.Draw(outline).polygon(extensions[k],fill=1)
+        face['tongue'] = np.flatnonzero((ids==0)&valid&(np.asarray(outline)[v,u]>0)).tolist()
+    points[k,~valid] = 0
+    blob.extend(bytes(-len(blob)%2))
+    rows.append(dict(face=face,trial=f['trial'],bin=f['bin'],xyz_offset=len(blob),lum_offset=len(blob)+6*n))
+    blob.extend(np.rint(points[k]/scale).clip(-32767,32767).astype('<i2').tobytes())
+    blob.extend(lum[k].tobytes())
+print(n,np.percentile(points[lum>0],[1,50,99],axis=0))
+meta = dict(session='enc-mouth',version=7,file=str(out/'enc-mouth.bin'),n_points=n,
+            rig_start=n,wheel_start=n,scale=scale,zoom=2.28,frames=rows)
 (out/'enc-mouth.bin').write_bytes(blob)
 (out/'enc-mouth.json').write_text(json.dumps(meta))
