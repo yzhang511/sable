@@ -24,7 +24,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth, pawClip;
+  var data, view, labels, ranks = [], mouth, pawClips;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -232,22 +232,22 @@
   }
 
   function select(j, n) {
-    var paw = isPaw(j), next = paw ? pawClip : mouth;
-    view.pivot = paw ? [0.02, -0.43, -0.1] : [-0.5, -0.18, 0];
-    view.zoom = paw ? 5.8 : mouth.meta.zoom;
-    view.pointScale = paw ? view.zoom / 2.55 : 1;
-    view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j).map(function (c) { return Math.round(0.75 * c + 0.25 * 255); }));
-    view.yaw = paw ? 0 : 0.19;
-    view.pitch = paw ? -0.12 : -0.08;
-    if (view.data !== next || (!paw && view.fade)) {
+    var paw = isPaw(j), next = paw ? pawClips[j] : mouth;
+    view.pivot = paw ? [0, 0, 0] : [-0.5, -0.18, 0];
+    view.zoom = paw ? 1 / 1.05 : mouth.meta.zoom;
+    view.yaw = paw ? (j ? -.065 : .065) : .19;
+    view.pitch = paw ? -.045 : -.08;
+    if (view.data !== next) {
       view.fade = null;
       view.setSession(next, view.frameIdx);
     }
+    labels = paw ? next.frames[view.frameIdx].samples[0].labels : null;
+    view.setPointTint(labels, j + 1, paw && colorOf(j).map(function (c) { return Math.round(.75*c + .25*255); }));
     part = j; neuron = n == null ? -1 : n;
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.setAttribute('aria-pressed', +b.dataset.part === part);
     });
-    $('about').textContent = paw ? '' : 'left camera';
+    $('about').textContent = j === 1 ? 'right camera' : 'left camera';
     $('which').textContent = neuron < 0 ? 'recorded' : '';
     draw();
   }
@@ -255,13 +255,13 @@
   function draw() {
     if (!data) return;
     var t = clock / SEG, frame = Math.floor(t);
+    view.setFrame(frame, false);
     if (isPaw(part)) {
-      // Never interpolate between separate recording trials.
-      var next = frame + 1;
-      if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
-      view.setBlend(frame, next, t - frame);
-    } else {
-      view.setFrame(frame, false);
+      // Use actual 30 Hz exposures instead of fading between two paw positions.
+      var sample = view.data.frames[frame].samples[Math.floor(3 * (t - frame))];
+      view.lum = sample.lum;
+      labels = sample.labels;
+      view.pointTint.labels = labels;
     }
     view.render(); view.dirty = false;
     drawPca(); drawRates();
@@ -318,64 +318,46 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
-  // Filter jitter only where the same sample stays on a nearby surface.
-  // Keep the recorded motion at occlusions, fast movements and trial cuts.
-  function smoothBody(source) {
-    var limit = Math.pow(0.065 / source.meta.scale, 2);
-    return source.frames.map(function (frame, k, frames) {
-      var xyz = frame.xyz.slice(), lum = frame.lum.slice();
-      [frames[k - 1], frames[k + 1]].forEach(function (neighbor) {
-        if (!neighbor || neighbor.info.trial !== frame.info.trial) return;
-        for (var i = 0; i < labels.length; i++) {
-          if (frame.lum[i] < 16 || neighbor.lum[i] < 16) continue;
-          var j = 3 * i, a = frame.xyz, b = neighbor.xyz;
-          var dx = b[j] - a[j], dy = b[j+1] - a[j+1], dz = b[j+2] - a[j+2];
-          var distance2 = dx*dx + dy*dy + dz*dz;
-          if (distance2 >= limit) continue;
-          var weight = 0.2 * (1 - distance2 / limit);
-          xyz[j] += Math.round(weight * dx);
-          xyz[j+1] += Math.round(weight * dy);
-          xyz[j+2] += Math.round(weight * dz);
-          lum[i] += Math.round(weight * (neighbor.lum[i] - frame.lum[i]));
-        }
+  // Expand the fixed camera rays and per-frame depth exported by build_encoding_paws.py.
+  async function loadPaw(meta) {
+    const response = await fetch(meta.file + '?v=' + meta.version);
+    if (!response.ok) throw new Error(meta.file + ' ' + response.status);
+    const buffer = await response.arrayBuffer(), n = meta.n_points;
+    const rays = new Int16Array(buffer, 0, 2*n);
+    const frames = meta.frames.map(info => {
+      const depth = new Int8Array(buffer, info.offset, n);
+      const xyz = new Int16Array(3*n);
+      for (let i = 0; i < n; i++) {
+        const z = depth[i] / 180;
+        const k = (5.4 - z) / (16384 * meta.scale);
+        xyz[3*i] = Math.round(rays[2*i] * k);
+        xyz[3*i+1] = Math.round(rays[2*i+1] * k);
+        xyz[3*i+2] = Math.round(z / meta.scale);
+      }
+      const samples = [1, 2, 3].map(slot => {
+        const tone = new Uint8Array(buffer, info.offset + slot*n, n);
+        return {lum: tone.map(v => (v & 63) * 4), labels: tone.map(v => v >> 6)};
       });
-      // Average local motion corrections, not positions, to retain the surface shape.
-      var cells = new Map(), size = 0.04 / source.meta.scale;
-      var keys = new Int32Array(labels.length);
-      for (var i = 0; i < labels.length; i++) {
-        if (lum[i] < 16) continue;
-        var j = 3*i, a = frame.xyz;
-        var key = Math.floor(a[j]/size) + 256*Math.floor(a[j+1]/size) + 65536*Math.floor(a[j+2]/size);
-        keys[i] = key;
-        var cell = cells.get(key);
-        if (!cell) cells.set(key, cell = [0, 0, 0, 0]);
-        for (var d = 0; d < 3; d++) cell[d] += xyz[j+d] - a[j+d];
-        cell[3]++;
-      }
-      for (var i = 0; i < labels.length; i++) {
-        if (lum[i] < 16) continue;
-        var cell = cells.get(keys[i]);
-        for (var d = 0; d < 3; d++) {
-          var j = 3*i+d;
-          xyz[j] += Math.round(0.5 * (cell[d]/cell[3] - (xyz[j] - frame.xyz[j])));
-        }
-      }
-      return Object.assign({}, frame, { xyz: xyz, lum: lum });
+      return {info, xyz, lum: samples[0].lum, samples};
     });
+    return {meta, n, frames, viewId: new Uint8Array(n)};
   }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=9').then(Cloud.loadSession)]).then(function (res) {
-      data = res[0]; clip = res[1]; mouth = res[2];
-      if (mouth.frames.length !== clip.frames.length || mouth.frames.some(function (f, i) {
-        var ref = clip.frames[i].info;
-        return f.info.trial !== ref.trial || f.info.bin !== ref.bin;
-      })) throw new Error('Mouth frames do not match the encoding trials');
+    Promise.all([
+      json('static/data/body_tuning.json?v=3'),
+      json('static/data/enc-left-paw.json').then(loadPaw),
+      json('static/data/enc-right-paw.json').then(loadPaw),
+      json('static/data/enc-mouth.json?v=9').then(Cloud.loadSession)
+    ]).then(function (res) {
+      data = res[0]; pawClips = res.slice(1, 3); mouth = res[3];
+      pawClips.forEach(function (clip) {
+        if (clip.frames.length !== mouth.frames.length || clip.frames.some(function (f, i) {
+          var ref = mouth.frames[i].info;
+          return f.info.trial !== ref.trial || f.info.bin !== ref.bin;
+        })) throw new Error('Paw frames do not match the encoding trials');
+      });
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
-      labels = b64(data.cloud_labels);
-      if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
-      // The front camera uses the original samples across the paw/forelimb boundary.
-      pawClip = Object.assign({}, clip, { frames: smoothBody(clip) });
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
@@ -390,7 +372,7 @@
           if (view.data === mouth) paintFace();
         }
       };
-      view.setSession(pawClip, 0);
+
 
       $('status').hidden = true;
       bind(); select(1); kick();
