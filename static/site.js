@@ -91,7 +91,7 @@
       benchmark(btn.textContent);
     };
   });
-  benchmark('PSNR');
+  benchmark($('dec-metrics').querySelector('[aria-pressed=true]').textContent);
 
   // encoding (Fig. 4B)
   var ENC = [

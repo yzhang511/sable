@@ -217,19 +217,30 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   const video = element('video').getContext('2d');
   const recorded = new Image();
   recorded.src = 'static/images/ibl/dec-recorded.webp';
+  const mouth = element('mouth').getContext('2d');
+  const decodedLeft = part('decoded').querySelector('img');
   const focus = {
     Paws: [[0, -.32, -.21], 10],
-    Nose: [[0, .12, -.38], 11],
+
     Body: [[0, -.14, -.13], 4]
   };
   let motion, region = 'Paws', previous = -1;
   function selectRegion(name) {
     region = name;
-    [model.pivot, model.zoom] = focus[name];
-    model.pointScale = model.zoom / 3.5;
-    model.yaw = Math.PI / 2;
-    model.pitch = -.15;
-    model.dirty = true;
+    // The sparse head cloud does not resolve the tongue. Compare the same
+    // mouth crop in the recording and the decoder's left-camera render.
+    const tongue = name === 'Tongue';
+    element('model').hidden = tongue;
+    mouth.canvas.hidden = !tongue;
+    element('heading').innerHTML = tongue ? 'Decoded view <small>Left</small>' : 'Decoded 3D <small>Drag to rotate</small>';
+    element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
+    if (!tongue) {
+      [model.pivot, model.zoom] = focus[name];
+      model.pointScale = model.zoom / 3.5;
+      model.yaw = Math.PI / 2;
+      model.pitch = -.15;
+      model.dirty = true;
+    }
     fig.querySelectorAll('#dec-parts button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
     previous = -1;
     if (data) drawAll();
@@ -268,6 +279,10 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     element('cursor').setAttribute('transform', 'translate(' + (30 + step*20) + ' 0)');
     const [x,y,size] = series.box;
     video.drawImage(recorded, x, y + 320*index, size, size, 0, 0, 320, 320);
+    if (region === 'Tongue') {
+      mouth.drawImage(decodedLeft, x, y + 320*index, size, size, 0, 0, 320, 320);
+      return;
+    }
     model.setFrame(index, false);
     model.render();
     model.dirty = false;
@@ -277,7 +292,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     data.meta.frames.forEach((frame,i) => {
       if (!frame.bin) trial.add(new Option('Trial ' + frame.trial, i));
     });
-    Promise.all([fetch('static/data/dec-motion.json').then(r => r.json()), recorded.decode()])
+    Promise.all([fetch('static/data/dec-motion.json?v=2').then(r => r.json()), recorded.decode()])
       .then(([series]) => { motion = series; selectRegion(region); })
       .catch(() => { element('trace').textContent = 'Could not load the recorded comparison.'; });
   }

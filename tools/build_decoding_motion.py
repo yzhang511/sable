@@ -25,6 +25,6 @@ def motion(stack, x, y, size):
                      for d, a, b in zip(delta, frames, frames[1:])]
 
 regions = {}
-for name, box in dict(Paws=(57, 144, 124), Nose=(0, 12, 104), Body=(0, 0, 320)).items():
+for name, box in dict(Paws=(57, 144, 124), Tongue=(6, 55, 82), Body=(0, 0, 320)).items():
     regions[name] = dict(box=box, recorded=motion(observed, *box), decoded=motion(decoded, *box))
 Path('static/data/dec-motion.json').write_text(json.dumps(regions))

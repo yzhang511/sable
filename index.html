@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=12">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=53">
+  <link rel="stylesheet" href="static/style.css?v=54">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -141,7 +141,7 @@
           <div class="chart-card">
             <h4>How closely do decoded views match the recordings?</h4>
             <div class="bt-parts" id="dec-metrics" role="group" aria-label="Image metric">
-              <button aria-pressed="true">PSNR</button><button aria-pressed="false">SSIM</button>
+              <button aria-pressed="true">SSIM</button><button aria-pressed="false">PSNR</button>
             </div>
             <div id="dec-bars" class="vbars"></div>
             <small id="dec-note"></small>
@@ -149,19 +149,20 @@
           <div class="chart-card">
             <div class="bt-top"><h4>Recovering movement from neural activity</h4>
               <div class="bt-parts" id="dec-parts" role="group" aria-label="Focus area">
-                <button aria-pressed="true">Paws</button><button aria-pressed="false">Nose</button><button aria-pressed="false">Body</button>
+                <button aria-pressed="true">Paws</button><button aria-pressed="false">Tongue</button><button aria-pressed="false">Body</button>
               </div>
             </div>
             <div class="bt-grid">
               <div class="loop-panel"><div class="loop-head">Recorded video <small>Left</small></div>
                 <div class="loop-stage"><canvas id="dec-video" width="320" height="320" aria-label="Recorded mouse"></canvas></div></div>
-              <div class="loop-panel"><div class="loop-head">Decoded 3D <small>Drag to rotate</small></div>
-                <div class="loop-stage cloud-bg"><canvas id="dec-model" aria-label="Mouse decoded from spikes"></canvas></div></div>
+              <div class="loop-panel"><div class="loop-head" id="dec-heading">Decoded 3D <small>Drag to rotate</small></div>
+                <div class="loop-stage cloud-bg"><canvas id="dec-model" aria-label="Mouse decoded from spikes"></canvas>
+                  <canvas id="dec-mouth" width="320" height="320" hidden aria-label="Left camera view of the mouth decoded from spikes"></canvas></div></div>
               <div class="loop-panel"><div class="loop-head">Image change <small>Left</small></div>
                 <div class="loop-stage" id="dec-trace">
                   <div><span>━ Recorded</span> <span>━ Decoded</span></div>
                   <svg viewBox="0 0 220 150" role="img" aria-label="Mean absolute pixel change over one second"></svg>
-                  <small>Mean pixel change per 0.1 s</small>
+                  <small id="dec-measure">Mean pixel change per 0.1 s</small>
                 </div></div>
             </div>
             <div class="dec-controls"><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
@@ -206,8 +207,8 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=31"></script>
-<script src="static/teaser.js?v=69"></script>
+<script src="static/teaser.js?v=70"></script>
 <script src="static/body_tuning.js?v=10"></script>
-<script src="static/site.js?v=17"></script>
+<script src="static/site.js?v=18"></script>
 </body>
 </html>
