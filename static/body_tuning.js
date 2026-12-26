@@ -565,11 +565,15 @@
             var index = Math.max(0, Math.min(poses.length-1, k+j-2));
             delta += weight * (poses[index][end][d] - x);
           });
-          // Partial occlusion can make the visible wrist recede from the chest.
-          if (!end && d === 1) delta += 0.75 * Math.max(0, baseline - x - delta);
           return delta;
         });
       });
+      // When occlusion shortens the visible forelimb, extend the wrist
+      // inward in proportion to the tilt of the visible limb.
+      var loss = Math.max(0, baseline - pose[0][1] - offsets[0][1]);
+      var length = Math.max(1, pose[0][1] - pose[1][1]);
+      offsets[0][1] += loss;
+      offsets[0][0] += loss * Math.min(0.65, Math.abs(pose[0][0] - pose[1][0]) / length);
       ids.forEach(function (id) {
         var j = 3*id;
         var t = (pose[0][1] - frame.xyz[j+1]) / Math.max(1, pose[0][1] - pose[1][1]);
