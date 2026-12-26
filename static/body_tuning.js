@@ -229,12 +229,12 @@
     var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var next = close ? mouth : clip;
     var paw = isPaw(j) && n == null;
-    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, j === 0 ? -0.07 : -0.12] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
-    view.zoom = paw ? 10 : close ? mouth.meta.zoom : 3.6;
+    view.pivot = close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
+    view.zoom = close ? mouth.meta.zoom : 3.6;
     view.pointScale = paw ? view.zoom / 3.5 : 1;
     view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j));
-    view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? 0.19 : 0;
-    view.pitch = paw ? -0.15 : close ? -0.08 : -0.24;
+    view.yaw = close ? 0.19 : 0;
+    view.pitch = paw ? -0.12 : close ? -0.08 : -0.24;
     if (view.data !== next || (!paw && view.fade)) {
       view.fade = null;
       view.setSession(next, view.frameIdx);
