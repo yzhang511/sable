@@ -64,6 +64,7 @@
     this.showCams = !!opts.showCams;
     this.spin = !!opts.spin;
     this.zoom = opts.zoom || 1;
+    this.pointScale = opts.pointScale || 1;
     this.baseYaw = opts.yaw != null ? opts.yaw : 0.35;
     this.basePitch = opts.pitch != null ? opts.pitch : 0.12;
     this.yaw = this.baseYaw;
@@ -323,7 +324,7 @@
         // Distribute each dot over the pixels it actually covers. A moving
         // point then slides between pixels instead of snapping to the grid.
         if (this.fade) gray *= this.fade[i];
-        var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr;
+        var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
         var surface = this.data.meta.session === 'neuron-mouse' && !rig && !wheel;
         if (surface) radius = dpr * Math.min(2.85, 1.35 * this.zoom / 3.6);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {

@@ -51,10 +51,10 @@
   /* ---------- charts ---------- */
   function vbars(el, rows, o) {
     // o: {max, step, fmt, unit}
-    var pct = function (v) { return Math.max(0, Math.min(100, v / o.max * 100)); };
+    var pct = function (v) { return Math.max(0, Math.min(100, (v - (o.min || 0)) / (o.max - (o.min || 0)) * 100)); };
     el.innerHTML = '';
     var plot = document.createElement('div'); plot.className = 'vb-plot';
-    for (var t = 0; t <= o.max + 1e-9; t += o.step) {
+    for (var t = o.min || 0; t <= o.max + 1e-9; t += o.step) {
       plot.insertAdjacentHTML('beforeend', '<span class="vb-grid" style="bottom:' + pct(t) + '%"><i>' + o.fmt(t, true) + '</i></span>');
     }
     rows.forEach(function (r) {
@@ -72,6 +72,26 @@
       bindTip(el.querySelector('.vb-axis-arrow'), 'Higher = better neural prediction');
     }
   }
+
+  // Fig. 3B and Table 5. Standard errors are available for PSNR only.
+  function benchmark(metric) {
+    var psnr = metric === 'PSNR';
+    var rows = [['ResNet AE', 21.013, .015, .853], ['BEAST', 21.659, .009, .858], ['SABLE', 22.355, .014, .893]];
+    vbars($('dec-bars'), rows.map(function (row) {
+      var value = row[psnr ? 1 : 3];
+      return {name: row[0], ours: row[0] === 'SABLE', v: value,
+        note: row[0] + ' · ' + value + (psnr ? ' ± ' + row[2] + ' dB (SE)' : ' SSIM')};
+    }), {min: psnr ? 20 : .84, max: psnr ? 23 : .91, step: psnr ? 1 : .02,
+      fmt: function (v, tick) { return v.toFixed(tick ? (psnr ? 0 : 2) : 3); }});
+    $('dec-note').textContent = (psnr ? 'Peak signal-to-noise ratio (dB)' : 'Structural similarity') + ' · Higher is better';
+  }
+  all('#dec-metrics button').forEach(function (btn, i, buttons) {
+    btn.onclick = function () {
+      buttons.forEach(function (b) { b.setAttribute('aria-pressed', b === btn); });
+      benchmark(btn.textContent);
+    };
+  });
+  benchmark('PSNR');
 
   // encoding (Fig. 4B)
   var ENC = [

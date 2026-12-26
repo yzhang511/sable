@@ -210,8 +210,81 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   // left and right views of both rows; each image is a sheet with one row per frame
   var sheets = Array.prototype.slice.call(fig.querySelectorAll('.loop-view img'));
   var inputFrame = -1;
+  // The detail view shares the spike clip and clock with the pipeline above.
+  const element = name => document.getElementById('dec-' + name);
+  const seek = element('seek'), trial = element('trial'), rate = element('rate');
+  const model = new Cloud.View(element('model'), {discrete: true, spin: false});
+  const video = element('video').getContext('2d');
+  const recorded = new Image();
+  recorded.src = 'static/images/ibl/dec-recorded.webp';
+  const focus = {
+    Paws: [[0, -.32, -.21], 10],
+    Nose: [[0, .12, -.38], 11],
+    Body: [[0, -.14, -.13], 4]
+  };
+  let motion, region = 'Paws', previous = -1;
+  function selectRegion(name) {
+    region = name;
+    [model.pivot, model.zoom] = focus[name];
+    model.pointScale = model.zoom / 3.5;
+    model.yaw = Math.PI / 2;
+    model.pitch = -.15;
+    model.dirty = true;
+    fig.querySelectorAll('#dec-parts button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
+    previous = -1;
+    if (data) drawAll();
+  }
+  fig.querySelectorAll('#dec-parts button').forEach(b => b.onclick = () => selectRegion(b.textContent));
+  function jump(index) {
+    cloudClock = index * SEG;
+    setPlaying(false);
+  }
+  trial.onchange = () => jump(Number(trial.value));
+  seek.oninput = () => jump(Number(trial.value) + Number(seek.value));
+
+  function trace(start, series) {
+    const ceiling = Math.ceil(Math.max(...series.recorded, ...series.decoded) / 5) * 5;
+    let svg = '';
+    for (const tick of [0, ceiling / 2, ceiling]) {
+      const y = 128 - tick * 112 / ceiling;
+      svg += `<path d="M30 ${y}H210" stroke="var(--line)"/><text x="25" y="${y+4}" text-anchor="end">${tick}</text>`;
+    }
+    for (const [key, color] of [['recorded','accent'], ['decoded','sable']]) {
+      const points = series[key].slice(start+1, start+10).map((v,i) => [50+i*20,128-v*112/ceiling]);
+      svg += `<polyline points="${points.join(' ')}" fill="none" stroke="var(--${color})" stroke-width="2.5"/>`;
+    }
+    element('trace').querySelector('svg').innerHTML = `<g fill="var(--muted)" font-size="11">${svg}
+      <text x="30" y="145">0 s</text><text x="210" y="145" text-anchor="end">0.9 s</text></g>
+      <path id="dec-cursor" d="M0 8V130" stroke="var(--fg)" stroke-dasharray="3 2"/>`;
+  }
+  function detail(index) {
+    if (!motion || index === previous) return;
+    const step = index % 10, start = index - step, series = motion[region];
+    if (Math.floor(previous / 10) !== Math.floor(index / 10)) trace(start, series);
+    previous = index;
+    trial.value = start;
+    seek.value = step;
+    element('time').value = (step * SEG).toFixed(1) + ' s';
+    element('cursor').setAttribute('transform', 'translate(' + (30 + step*20) + ' 0)');
+    const [x,y,size] = series.box;
+    video.drawImage(recorded, x, y + 320*index, size, size, 0, 0, 320, 320);
+    model.setFrame(index, false);
+    model.render();
+    model.dirty = false;
+  }
+  function initDetail() {
+    model.setSession(data, 0);
+    data.meta.frames.forEach((frame,i) => {
+      if (!frame.bin) trial.add(new Option('Trial ' + frame.trial, i));
+    });
+    Promise.all([fetch('static/data/dec-motion.json').then(r => r.json()), recorded.decode()])
+      .then(([series]) => { motion = series; selectRegion(region); })
+      .catch(() => { element('trace').textContent = 'Could not load the recorded comparison.'; });
+  }
+
   function drawAll() {
     var frameIndex = Math.floor(cloudClock / SEG + 1e-9) % nF;
+    if (!document.getElementById("decoding").hidden) detail(frameIndex);
     if (inputFrame !== frameIndex) {
       inputFrame = frameIndex;
       sheets.forEach(function (im) { im.style.transform = 'translateY(' + (-100 * (frameIndex + 2 / 320) / nF) + '%)'; });
@@ -243,6 +316,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     raf = 0;
     if (!playing || !visible || document.hidden) { last = null; return; }
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
+    if (!document.getElementById("decoding").hidden) dt *= Number(rate.value);
     cloudClock = (cloudClock + dt) % (nF * SEG);
     orbitClock = (orbitClock + dt) % ORBIT_PERIOD;
     drawAll();
@@ -314,6 +388,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
       return Math.abs(neural[row].n_bins / neural.fps - nF * SEG) > 1e-6;
     })) throw new Error('Mismatched activity');
     data = res[0];
+    initDetail();
     status.hidden = true;
     drawAll();
     setPlaying(playing);
