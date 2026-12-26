@@ -283,10 +283,6 @@
     for (var i = 0; i < n; i++) {
       var l = lum[i];
       if (l < MIN_LUM) continue;
-      // In the fixed left profile the far camera duplicates the chest outline.
-      // Retain both paws and the wheel below the overlap.
-      if (this.blendForelegs && i < this.data.meta.wheel_start &&
-          (i >= this.data.meta.rig_start || (view[i] && cur[3*i + 1] > -.22))) continue;
       if (mix !== null) {
         var hv = (Math.imul(i, 2654435761) >>> 0) / 4294967296;
         if (view[i] ? hv >= mix : hv >= 1 - mix) continue;
@@ -334,12 +330,6 @@
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
         var surface = (mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
         if (mouth) radius = Math.max(1.05 * dpr, Math.min(w, h) / 121);
-        else if (this.blendForelegs && !rig && !wheel) {
-          // The forelegs are sampled more sparsely than the rebuilt upper body.
-          // Taper the dot size at both ends without moving decoded points.
-          var band = Math.max(0, 1 - Math.abs(cur[3*i + 1] + .20) / .19);
-          radius *= 1 + .42 * band;
-        }
         else if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
