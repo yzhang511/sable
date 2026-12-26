@@ -25,7 +25,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip;
+  var data, view, labels, ranks = [], clip, mouth;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3, drag: false, touched: false };
@@ -90,6 +90,7 @@
   }
   // the front-most labelled point near the pointer
   function pickPart(e) {
+    if (view.data === mouth) return -1;
     var box = mouse.getBoundingClientRect(), mx = (e.clientX - box.left) * dpr, my = (e.clientY - box.top) * dpr;
     var at = projector(), reach = (e.pointerType === 'touch' ? 20 : 12) * dpr, best = -1, score = 1e9;
     for (var i = 0; i < labels.length; i++) {
@@ -205,15 +206,15 @@
 
   /* ---------- state ---------- */
   function select(j, n) {
-    var close = touched && j === 2 && n == null;
-    if (close && view.zoom < 4) {
-      view.yaw = -1.1;
-      view.pitch = -0.65;
-    } else if (!close && view.zoom > 4) {
-      view.pitch = -0.24;
+    var close = j === 2 && n == null;
+    var next = close ? mouth : clip;
+    if (view.data !== next) {
+      view.pivot = close ? [0, 0, 0] : [0.02, -0.1, -0.05];
+      view.zoom = close ? mouth.meta.zoom : 3.6;
+      view.yaw = 0;
+      view.pitch = close ? 0 : -0.24;
+      view.setSession(next, view.frameIdx);
     }
-    view.zoom = close ? 9.5 : 3.6;
-    view.pivot = close ? [0.095, 0.055, 0.265] : [0.02, -0.1, -0.05];
     part = j; neuron = n == null ? -1 : n;
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.setAttribute('aria-pressed', neuron < 0 && +b.dataset.part === part);
@@ -221,7 +222,7 @@
     var count = data.group.filter(function (g) { return g === part; }).length;
     var both = data.group.filter(function (g) { return g === BOTH; }).length;
     $('count').textContent = neuron < 0 ? (isPaw(part) ? count + ' ' + data.parts[part].split(' ')[0] + ', ' + both + ' both paws' : count + ' tuned to ' + data.parts[part]) : 'click a part to go back';
-    $('about').textContent = neuron < 0 ? 'click a part' : 'colored by tuning';
+    $('about').textContent = close ? 'left camera' : neuron < 0 ? 'click a part' : 'colored by tuning';
     $('which').textContent = neuron < 0 ? 'recorded' : 'one neuron';
     draw();
   }
@@ -229,7 +230,7 @@
   function draw() {
     if (!data) return;
     if (!spin.touched) spin.yaw = 0.6 + 0.5 * Math.sin(clockAll * 0.3);
-    if (!view.userTouched) { view.yaw = view.zoom > 4 ? -1.1 : 1.12 * Math.sin(clockAll * 0.4 - 0.8); }
+    if (view.data !== mouth && !view.userTouched) { view.yaw = 1.12 * Math.sin(clockAll * 0.4 - 0.8); }
     view.setFrame(Math.floor(clock / SEG + 1e-9) % clip.frames.length, false);
     view.render(); view.dirty = false;
     drawPca(); drawRates();
@@ -291,23 +292,13 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
-  // Replace the fixed lower muzzle only in the tongue view. The motion
-  // comes from the same four trials before the head was stabilized.
-  function movingMuzzle(motion) {
-    return clip.frames.map(function (frame, k) {
-      var xyz = frame.xyz.slice(), lum = frame.lum.slice();
-      motion.indices.forEach(function (id, j) {
-        var sample = motion.frames[k][j];
-        xyz.set(sample.slice(0, 3), 3 * id);
-        lum[id] = sample[3];
-      });
-      return Object.assign({}, frame, { xyz: xyz, lum: lum });
-    });
-  }
-
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/mouth_motion.json?v=1')]).then(function (res) {
-      data = res[0]; clip = res[1];
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=1').then(Cloud.loadSession)]).then(function (res) {
+      data = res[0]; clip = res[1]; mouth = res[2];
+      if (mouth.frames.length !== clip.frames.length || mouth.frames.some(function (f, i) {
+        var ref = clip.frames[i].info;
+        return f.info.trial !== ref.trial || f.info.bin !== ref.bin;
+      })) throw new Error('Mouth frames do not match the encoding trials');
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
@@ -319,32 +310,10 @@
       });
       view = new Cloud.View(mouse, { yaw: 0, pitch: -0.24, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
       mouse.style.touchAction = pca.style.touchAction = 'pan-y';
-      var original = clip.frames, moving = movingMuzzle(res[2]);
-      var closeLum = new Uint8Array(clip.n);
       var render = view.render;
       view.render = function () {
-        var frames = view.zoom > 4 ? moving : original;
-        if (clip.frames !== frames) {
-          clip.frames = frames;
-          view._copyFrame(view.cur, view.frameIdx);
-          view.lum = frames[view.frameIdx].lum;
-        }
-        view.lum = frames[view.frameIdx].lum;
-        if (frames === moving) {
-          // Clip the far side of the head behind the mouth as the camera turns.
-          var cp = Math.cos(view.pitch), dy = Math.sin(view.pitch);
-          var dx = -Math.sin(view.yaw) * cp, dz = Math.cos(view.yaw) * cp;
-          var p = view.pivot, cur = view.cur;
-          closeLum.set(view.lum);
-          for (var i = 0; i < clip.n; i++) {
-            var k = i * 3;
-            var depth = (cur[k]-p[0])*dx + (cur[k+1]-p[1])*dy + (cur[k+2]-p[2])*dz;
-            if (depth < -0.17) closeLum[i] = 0;
-          }
-          view.lum = closeLum;
-        }
         render.call(view);
-        if (view.zbuf && mouse.width) paintParts();
+        if (view.data === clip && view.zbuf && mouse.width) paintParts();
       };
       view.setSession(clip, 0);
 

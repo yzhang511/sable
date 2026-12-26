@@ -260,7 +260,7 @@
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
     var byCam = this.colorMode === 'camera';
     // Leave visible gaps between samples in the left-camera mouth crop.
-    var mouth = this.data.meta.session === 'dec-mouth';
+    var mouth = this.data.meta.session === 'dec-mouth' || this.data.meta.session === 'enc-mouth';
     // little-endian RGBA packed as ABGR
     var lut0 = new Uint32Array(256), lut1 = new Uint32Array(256);
     for (var v = 0; v < 256; v++) {
