@@ -115,7 +115,7 @@
           title: 'Animal behavioral analysis and neural encoding with transformer-based self-supervised pretraining',
           url: 'https://proceedings.iclr.cc/paper_files/paper/2026/hash/bee43378b65ec195a67f24709469dcaf-Abstract-Conference.html'
         } : null,
-        note: row[0] === 'BEAST' && row[0] + ' · ' + value + (psnr ? ' ± ' + row[2] + ' dB (SE)' : ' SSIM')};
+        note: row[0] === 'BEAST' && row[0] + (psnr ? ' · ' + value + ' ± ' + row[2] + ' dB (SE)' : '')};
     }), {min: psnr ? 20 : .84, max: psnr ? 23 : .91, step: psnr ? 1 : .02,
       fmt: function (v, tick) { return v.toFixed(tick ? (psnr ? 0 : 2) : 3); }});
     $('dec-note').textContent = (psnr ? 'peak signal-to-noise ratio (db)' : 'structural similarity') + ' · higher is better';
