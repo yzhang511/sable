@@ -60,11 +60,11 @@
     rows.forEach(function (r) {
       var col = document.createElement('div');
       col.className = 'vb-col' + (r.ours ? ' is-ours' : '') + (r.hatch ? ' is-hatch' : '');
-      col.innerHTML = '<span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '<span class="vb-description">' + r.note + '</span></span>';
+      col.innerHTML = '<span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '</span>';
       plot.appendChild(col);
       var bar = col.querySelector('.vb-bar');
       requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.height = pct(r.v) + '%'; }); });
-      if (!o.noTooltip) bindTip(col, '<b>' + r.name + '</b>' + (r.note ? '<span class="tip-sub">' + r.note + '</span>' : '') + '<span class="tip-val">' + o.fmt(r.v) + o.unit + '</span>');
+      if (!o.noTooltip) bindTip(bar, '<b>' + r.name + '</b>' + (r.note ? '<span class="tip-sub">' + r.note + '</span>' : '') + '<span class="tip-val">' + o.fmt(r.v) + o.unit + '</span>');
     });
     el.appendChild(plot);
     if (o.axis) el.insertAdjacentHTML('afterbegin', '<span class="vb-axis">' + o.axis + '</span>');
@@ -77,7 +77,7 @@
     { name: 'SABLE', note: '3D behavioral structure', v: 0.182, ours: true }
   ];
   function drawEnc() {
-    vbars($('enc-bars'), ENC, { noTooltip: true, axis: 'Bits per spike', max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
+    vbars($('enc-bars'), ENC, { noTooltip: false, axis: 'Bits per spike', max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
   }
 
   var drawn = {};

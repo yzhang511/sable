@@ -223,7 +223,7 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .vb-grid { position: absolute; left: 0; right: 0; height: 0; border-top: 1px solid var(--grid); pointer-events: none; }
 .vb-grid i { position: absolute; right: 100%; top: -8px; margin-right: 8px; font-style: normal; font-size: 0.7rem; line-height: 16px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .vb-col { position: relative; z-index: 1; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; outline: none; }
-.vb-bar { position: relative; width: min(44px, 60%); height: 0; border-radius: 4px 4px 0 0; background: var(--base); transition: height .7s cubic-bezier(.2,.7,.2,1); }
+.vb-bar { position: relative; width: min(26px, 42%); height: 0; border-radius: 4px 4px 0 0; background: var(--base); transition: height .7s cubic-bezier(.2,.7,.2,1); }
 .vb-bar b { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 3px; font-size: 0.82rem; font-weight: 400; font-variant-numeric: tabular-nums; }
 .vb-name { position: absolute; top: 100%; left: 0; right: 0; margin-top: 8px; padding: 0 2px; text-align: center; font-size: 0.82rem; line-height: 1.2; }
 .vb-col:hover .vb-bar, .vb-col:focus-visible .vb-bar { filter: brightness(1.15); }
@@ -308,9 +308,9 @@ footer .footer-title { font-weight: 700; color: var(--fg); font-size: 1rem; }
 footer b { color: var(--fg); }
 
 #enc-bars { position: relative; padding-left: 14px; }
-#enc-bars .vb-plot { margin-top: 28px; margin-bottom: 142px; }
+#enc-bars .vb-plot { margin-top: 28px; margin-bottom: 66px; }
 .vb-axis { position: absolute; left: -9px; top: 50%; writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); font-size: 0.75rem; color: var(--muted); }
-.vb-description { display: block; margin-top: 6px; color: var(--muted); font-size: 0.7rem; font-weight: 400; line-height: 1.35; }
 
 .chart-card .enc-benchmark-title { margin-bottom: 3px; font-size: clamp(0.75rem, 1.15vw, 0.95rem); white-space: nowrap; }
-.enc-benchmark-subtitle { margin: 0; color: var(--muted); font-size: 0.75rem; line-height: 1.4; }
+
+#tip { background: #fff; }
