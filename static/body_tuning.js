@@ -233,15 +233,13 @@
 
   function select(j, n) {
     var paw = isPaw(j), next = paw ? pawClip : mouth;
-    // Frame each near paw with the Decoded 3D grayscale and dot scale.
-    view.pivot = paw ? (j ? [-.15, -.44, -.1] : [.16, -.28, -.07]) : [-0.5, -0.18, 0];
-    view.zoom = paw ? 8.5 : mouth.meta.zoom;
-    view.pointScale = paw ? view.zoom / 3.5 : 1;
-    // Dim only the far limb where the two silhouettes overlap.
-    view.setPointTint(paw ? labels : null, 2 - j, [134, 134, 134]);
-    view.yaw = paw ? (j ? 1.1 : -.72) : 0.19;
-    view.pitch = paw ? -.15 : -0.08;
-    if (view.data !== next) {
+    view.pivot = paw ? (j ? [-.09, -.39, -.1] : [.1, -.31, -.1]) : [-0.5, -0.18, 0];
+    view.zoom = paw ? 6.1 : mouth.meta.zoom;
+    view.pointScale = paw ? view.zoom / 3.05 : 1;
+    view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j).map(function (c) { return Math.round(0.75 * c + 0.25 * 255); }));
+    view.yaw = paw ? (j ? .72 : -.78) : 0.19;
+    view.pitch = paw ? -.23 : -0.08;
+    if (view.data !== next || (!paw && view.fade)) {
       view.fade = null;
       view.setSession(next, view.frameIdx);
     }
@@ -256,9 +254,15 @@
   function touch() { touched = true; }
   function draw() {
     if (!data) return;
-    // Match the Encoding overview. The samples follow camera rays, so
-    // interpolating them during a lift can fade or split either paw.
-    view.setFrame(Math.floor(clock / SEG) % clip.frames.length, false);
+    var t = clock / SEG, frame = Math.floor(t);
+    if (isPaw(part)) {
+      // Never interpolate between separate recording trials.
+      var next = frame + 1;
+      if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
+      view.setBlend(frame, next, t - frame);
+    } else {
+      view.setFrame(frame, false);
+    }
     view.render(); view.dirty = false;
     drawPca(); drawRates();
   }
@@ -401,14 +405,13 @@
       visible.forEach(function (i) { parent[i] = i; sizes[i] = 1; });
       ids.forEach(function (i, k) {
         if (lum[i] < 16) return;
-        var sx = 0, sy = 0, sz = 0, weight = 0, support = 0;
+        var sx = 0, sy = 0, sz = 0, weight = 0;
         for (var m = 0; m < visible.length; m++) {
           var j = visible[m];
           if (labels[i] !== labels[j] || i === j) continue;
           var dx = xyz[3*j]-xyz[3*i], dy = xyz[3*j+1]-xyz[3*i+1], dz = xyz[3*j+2]-xyz[3*i+2];
           var dist = dx*dx + dy*dy + dz*dz;
           if (dist >= limit) continue;
-          if (dist < limit * .5) support++;
           var a = root(i), b = root(j);
           if (a !== b) {
             if (sizes[a] < sizes[b]) { var swap = a; a = b; b = swap; }
@@ -419,10 +422,7 @@
           var w = (1 - dist/limit) * (1 + (Math.imul(i*313+j, 2654435761) >>> 0)/1073741824);
           sx += dx*w; sy += dy*w; sz += dz*w; weight += w;
         }
-        // Suppress isolated edge splats on both paws without growing
-        // an extra bright dot around a single weakly supported sample.
-        if (!support) { lum[i] = 0; return; }
-        if (support < 3) return;
+        if (!weight) return;
         var dest = body+k;
         xyz[3*dest] = xyz[3*i]+sx/weight;
         xyz[3*dest+1] = xyz[3*i+1]+sy/weight;
@@ -438,36 +438,6 @@
       });
       frame.xyz = xyz;
       frame.lum = lum;
-    });
-    // In this clip the left toes briefly lose contrast during lifts.
-    // Bridge isolated dropouts only between valid poses of the same trial.
-    var toes = frames.map(function (frame) {
-      return ids.filter(function (i) {
-        return tint[i] === 1 && frame.lum[i] > 90 && frame.xyz[3*i+1]*scale < -.19;
-      }).length;
-    });
-    frames.forEach(function (frame, k) {
-      var prev = frames[k-1], next = frames[k+1];
-      if (!prev || prev.info.trial !== frame.info.trial) return;
-      var bridge = toes[k] < 10 && toes[k-1] >= 10 && toes[k+1] >= 10 &&
-        next.info.trial === frame.info.trial;
-      // At trial ends the right foreleg can detach and then vanish.
-      // Hold its last connected pose when there is no following sample.
-      var endGap = next && next.info.trial === frame.info.trial &&
-        !ids.some(function (i) { return tint[i] === 2 && next.lum[i] >= 16; });
-      var hold = !ids.some(function (i) {
-        return tint[i] === 2 && frame.lum[i] >= 16 &&
-          frame.xyz[3*i+1]*scale > (endGap ? -.30 : -.32);
-      });
-      if (!bridge && !hold) return;
-      for (var i = 0; i < start; i++) {
-        if (!(bridge && tint[i] === 1 || hold && tint[i] === 2)) continue;
-        var blend = tint[i] === 1 && prev.lum[i] >= 16 && next.lum[i] >= 16;
-        frame.lum[i] = blend ? (prev.lum[i]+next.lum[i])/2 : prev.lum[i];
-        for (var d = 3*i; d < 3*i+3; d++) {
-          frame.xyz[d] = blend ? (prev.xyz[d]+next.xyz[d])/2 : prev.xyz[d];
-        }
-      }
     });
     labels = tint;
     return { frames: frames, n: n, viewId: viewId,
