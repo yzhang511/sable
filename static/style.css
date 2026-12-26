@@ -196,11 +196,13 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .bt-left-paw { background: #ffce6e; } .bt-right-paw { background: #f68a42; } .bt-tongue { background: #ff5868; } .bt-whiskers { background: #52d0be; }
 .bt-nose { background: #c8da58; } .bt-eyes { background: #ff9ed8; } .bt-ears { background: #5cbe68; }
 .bt-grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+#body-tuning .bt-grid { grid-template-columns: minmax(0, 25fr) minmax(0, 36fr) minmax(0, 39fr); }
 .bt-grid .loop-panel { display: flex; flex-direction: column; }
 .bt-grid .loop-stage { flex: 1; height: auto; min-height: 230px; }
 .enc-grid .bt-grid .loop-stage { flex: none; min-height: 0; height: clamp(166px, 15vw, 200px); }
 @media (max-width: 760px) {
   .bt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #body-tuning .bt-grid { grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); }
   .bt-grid .loop-panel:last-child { grid-column: 1 / -1; }
   .bt-grid .loop-stage { min-height: 200px; }
 }
