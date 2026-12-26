@@ -122,12 +122,11 @@ section.insight { padding-top: clamp(36px, 5vw, 60px); }
 .insight ol { list-style: none; margin: 0 auto; padding: 0; display: grid; grid-template-columns: repeat(3, auto); justify-content: center; column-gap: 72px; }
 .insight li { position: relative; margin: 0; text-align: center; font-size: 0.95rem; line-height: 1.4; text-wrap: balance; }
 .insight li b { display: block; font-size: clamp(1.05rem, 0.9rem + 0.45vw, 1.25rem); font-weight: 700; line-height: 1.3; color: var(--accent); }
-.insight li:nth-child(2) b { color: var(--sable-2); }
 
 .insight span { display: block; margin-top: 2px; color: var(--muted); }
 .insight li + li::before { content: '→'; content: '→' / ''; position: absolute; right: 100%; top: 50%; width: 72px; transform: translateY(-50%); text-align: center; font-size: 1.4rem; line-height: 1; color: var(--sable); }
 .insight p { margin: 28px auto 0; text-align: center; font-size: clamp(1.1rem, 0.95rem + 0.5vw, 1.35rem); line-height: 1.4; text-wrap: balance; }
-.insight p b { font-weight: 700; color: var(--accent); }
+.insight p b { font-weight: 700; color: var(--sable-2); }
 @media (max-width: 720px) {
   .insight ol { grid-template-columns: minmax(0, 26em); justify-content: center; row-gap: 40px; }
   .insight li + li::before { content: '↓'; content: '↓' / ''; right: auto; left: 0; width: 100%; top: -20px; }
