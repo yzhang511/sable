@@ -581,6 +581,25 @@
     });
   }
 
+  // When the last observation is missing, the duplicated pose can cause a
+  // sudden stop. Ease into it over the preceding two samples, keeping the
+  // endpoint and the trial duration fixed.
+  function easeMissingEnd(trial, ids) {
+    var end = trial.length - 1;
+    if (end < 3) return;
+    var a = trial[end-3], b = trial[end-2], c = trial[end-1], d = trial[end];
+    ids.forEach(function (i) {
+      for (var j = 3*i; j < 3*i+3; j++) {
+        var x = b.xyz[j], y = c.xyz[j];
+        b.xyz[j] = Math.round(0.25*a.xyz[j] + 0.55*x + 0.20*y);
+        c.xyz[j] = Math.round(0.25*x + 0.5*y + 0.25*d.xyz[j]);
+      }
+      var light = b.lum[i];
+      b.lum[i] = Math.round((a.lum[i] + 2*light + c.lum[i])/4);
+      c.lum[i] = Math.round((light + 2*c.lum[i] + d.lum[i])/4);
+    });
+  }
+
   function trackPaws(frames) {
     var slots = [[], []];
     labels.forEach(function (g,i) { if (g === 1 || g === 2) slots[g-1].push(i); });
@@ -610,7 +629,10 @@
           if (prev) refineMatches(prev, f, active);
         });
         if (count) smoothTracks(trial, active, samples);
-        if (count && ids === slots[1]) stabilizeRightPaw(trial, active);
+        if (count && ids === slots[1]) {
+          stabilizeRightPaw(trial, active);
+          if (!samples[samples.length-1].length) easeMissingEnd(trial, active);
+        }
       });
     }
     return slots[0].concat(slots[1]);
