@@ -259,6 +259,8 @@
     var ox = w / 2, oy = h / 2, pivot = this.pivot;
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
     var byCam = this.colorMode === 'camera';
+    // Leave visible gaps between samples in the left-camera mouth crop.
+    var mouth = this.data.meta.session === 'dec-mouth';
     // little-endian RGBA packed as ABGR
     var lut0 = new Uint32Array(256), lut1 = new Uint32Array(256);
     for (var v = 0; v < 256; v++) {
@@ -325,10 +327,10 @@
         // point then slides between pixels instead of snapping to the grid.
         if (this.fade) gray *= this.fade[i];
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
-        var surface = (this.roundSurface || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
-        // Keep the mouth samples at a consistent world radius as the canvas resizes.
-        if (surface) radius = this.roundSurface ? Math.max(1.5 * dpr, f * 0.013 / d)
-          : dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
+        var surface = (mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
+        if (mouth) radius = Math.max(1.05 * dpr, Math.min(w, h) / 121);
+        else if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
+        if (mouth) gray = Math.min(238, 22 + 1.55 * l);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
           var wy = Math.min(1, radius + 0.5 - Math.abs(ry + 0.5 - py));

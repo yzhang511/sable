@@ -219,20 +219,21 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   recorded.src = 'static/images/ibl/dec-recorded.webp';
   const focus = {
     Paws: [[0, -.32, -.21], 10],
-    Tongue: [[.03, .12, .19], 7.5],
     Body: [[0, -.14, -.13], 4]
   };
+  let mouthClip;
+  const tongueButton = fig.querySelector('#dec-parts button[disabled]');
   let motion, region = 'Paws', previous = -1;
   function selectRegion(name) {
     region = name;
     const tongue = name === 'Tongue';
     element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
-    [model.pivot, model.zoom] = focus[name];
-    model.pointScale = model.zoom / 3.5;
-    model.roundSurface = tongue;
-    model.noseOverlay = tongue ? views[0].noseOverlay : null;
-    model.yaw = tongue ? -1.35 : Math.PI / 2;
-    model.pitch = tongue ? -.10 : -.15;
+    const clip = tongue ? mouthClip : data;
+    if (clip && model.data !== clip) model.setSession(clip, 0);
+    [model.pivot, model.zoom] = tongue ? [[0, 0, 0], clip.meta.zoom] : focus[name];
+    model.pointScale = tongue ? 1 : model.zoom / 3.5;
+    model.yaw = tongue ? 0 : Math.PI / 2;
+    model.pitch = tongue ? 0 : -.15;
     model.dirty = true;
     fig.querySelectorAll('#dec-parts button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
     previous = -1;
@@ -278,6 +279,17 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   }
   function initDetail() {
     model.setSession(data, 0);
+    loadClip('static/data/dec-mouth.json').then(clip => {
+      if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
+        info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
+        throw new Error('Mismatched mouth frames');
+      }
+      mouthClip = clip;
+      tongueButton.disabled = false;
+    }).catch(err => {
+      tongueButton.title = 'Mouth reconstruction unavailable';
+      console.warn(err);
+    });
     data.meta.frames.forEach((frame,i) => {
       if (!frame.bin) trial.add(new Option('Trial ' + frame.trial, i));
     });
@@ -366,7 +378,6 @@ document.querySelectorAll('.loop').forEach(function (fig) {
 
   function enableNoses(overlays) {
     views.forEach(function (v, i) { v.noseOverlay = overlays[i]; });
-    if (region === 'Tongue') model.set('noseOverlay', overlays[0]);
     drawAll();
   }
 
