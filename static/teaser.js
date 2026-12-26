@@ -243,15 +243,28 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   trial.onchange = () => jump(Number(trial.value));
   seek.oninput = () => jump(Number(trial.value) + Number(seek.value));
 
+  element('align').onchange = () => {
+    previous = -1;
+    if (data) drawAll();
+  };
   function trace(start, series) {
-    const ceiling = Math.ceil(Math.max(...series.recorded, ...series.decoded) / 5) * 5;
+    // One least-squares vertical shift per region across all trials.
+    // Trial boundaries have no frame difference. Leave the raw samples intact.
+    const gaps = series.recorded.flatMap((v, i) =>
+      v == null || series.decoded[i] == null ? [] : [v - series.decoded[i]]);
+    const shift = gaps.reduce((sum, v) => sum + v, 0) / gaps.length;
+    const offset = element('align').checked ? shift : 0;
+    const label = (offset > 0 ? '+' : '') + offset.toFixed(2);
+    element('offset').textContent = offset ? label : '(raw)';
+    element('legend').lastElementChild.textContent = '━ Decoded' + (offset ? ' ' + label : '');
+    const ceiling = Math.ceil(Math.max(...series.recorded, Math.max(...series.decoded) + offset) / 5) * 5;
     let svg = '';
     for (const tick of [0, ceiling / 2, ceiling]) {
       const y = 128 - tick * 112 / ceiling;
       svg += `<path d="M30 ${y}H210" stroke="var(--line)"/><text x="25" y="${y+4}" text-anchor="end">${tick}</text>`;
     }
     for (const [key, color] of [['recorded','accent'], ['decoded','sable']]) {
-      const points = series[key].slice(start+1, start+10).map((v,i) => [50+i*20,128-v*112/ceiling]);
+      const points = series[key].slice(start+1, start+10).map((v,i) => [50+i*20,128-(v + (key === 'decoded' ? offset : 0))*112/ceiling]);
       svg += `<polyline points="${points.join(' ')}" fill="none" stroke="var(--${color})" stroke-width="2.5"/>`;
     }
     element('trace').querySelector('svg').innerHTML = `<g fill="var(--muted)" font-size="11">${svg}

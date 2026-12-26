@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=12">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=58">
+  <link rel="stylesheet" href="static/style.css?v=59">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -161,6 +161,7 @@
                 <div class="loop-stage" id="dec-trace">
                   <svg viewBox="0 0 220 150" role="img" aria-label="Mean absolute pixel change over one second"></svg>
                   <small>Mean pixel change per 0.1s</small>
+                  <label class="dec-offset"><input type="checkbox" id="dec-align" checked> Adjust decoded mean <span id="dec-offset"></span></label>
                 </div></div>
             </div>
             <div class="dec-controls"><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button>
@@ -205,7 +206,7 @@
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
 <script src="static/cloud.js?v=44"></script>
-<script src="static/teaser.js?v=84"></script>
+<script src="static/teaser.js?v=85"></script>
 <script src="static/body_tuning.js?v=27"></script>
 <script src="static/site.js?v=20"></script>
 </body>
