@@ -320,6 +320,7 @@
       view = new Cloud.View(mouse, { yaw: 0, pitch: -0.24, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
       mouse.style.touchAction = pca.style.touchAction = 'pan-y';
       var original = clip.frames, moving = movingMuzzle(res[2]);
+      var closeLum = new Uint8Array(clip.n);
       var render = view.render;
       view.render = function () {
         var frames = view.zoom > 4 ? moving : original;
@@ -327,6 +328,20 @@
           clip.frames = frames;
           view._copyFrame(view.cur, view.frameIdx);
           view.lum = frames[view.frameIdx].lum;
+        }
+        view.lum = frames[view.frameIdx].lum;
+        if (frames === moving) {
+          // Clip the far side of the head behind the mouth as the camera turns.
+          var cp = Math.cos(view.pitch), dy = Math.sin(view.pitch);
+          var dx = -Math.sin(view.yaw) * cp, dz = Math.cos(view.yaw) * cp;
+          var p = view.pivot, cur = view.cur;
+          closeLum.set(view.lum);
+          for (var i = 0; i < clip.n; i++) {
+            var k = i * 3;
+            var depth = (cur[k]-p[0])*dx + (cur[k+1]-p[1])*dy + (cur[k+2]-p[2])*dz;
+            if (depth < -0.17) closeLum[i] = 0;
+          }
+          view.lum = closeLum;
         }
         render.call(view);
         if (view.zbuf && mouse.width) paintParts();
