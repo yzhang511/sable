@@ -24,7 +24,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth, pawClips, pawSlots;
+  var data, view, labels, ranks = [], clip, mouth, pawClip, pawSlots;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -231,15 +231,15 @@
     return scores.indexOf(Math.max.apply(null, scores));
   }
 
-  var PAW_YAW = [-.78, .72];
+  var PAW_YAW = -.78;
 
   // Reverse the apparent wheel angle around the tread under the
-  // selected paw. Keep the camera and the mouse in their original positions.
-  function turnWheel(source, side) {
-    var angle = -2 * PAW_YAW[side], c = Math.cos(angle), s = Math.sin(angle);
-    var x0 = (side ? -.14 : .14) / source.meta.scale;
+  // left paw. Keep the camera and the mouse in their original positions.
+  function turnWheel(source) {
+    var angle = -2 * PAW_YAW, c = Math.cos(angle), s = Math.sin(angle);
+    var x0 = .14 / source.meta.scale;
     // Set the left pivot farther back to shift the rotated wheel screen-right.
-    var z0 = (side ? -.15 : -.33) / source.meta.scale;
+    var z0 = -.33 / source.meta.scale;
     var frames = source.frames.map(function (frame) {
       var xyz = frame.xyz.slice();
       for (var i = 3 * source.meta.wheel_start; i < xyz.length; i += 3) {
@@ -253,12 +253,12 @@
   }
 
   function select(j, n) {
-    var paw = isPaw(j), next = paw ? pawClips[j] : mouth;
-    view.pivot = paw ? (j ? [-.09, -.39, -.1] : [.1, -.31, -.1]) : [-0.5, -0.18, 0];
+    var paw = isPaw(j), next = paw ? pawClip : mouth;
+    view.pivot = paw ? [.1, -.31, -.1] : [-0.5, -0.18, 0];
     view.zoom = paw ? 6.1 : mouth.meta.zoom;
     view.pointScale = paw ? view.zoom / 3.05 : 1;
     view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j).map(function (c) { return Math.round(0.75 * c + 0.25 * 255); }));
-    view.yaw = paw ? PAW_YAW[j] : 0.19;
+    view.yaw = paw ? PAW_YAW : 0.19;
     view.pitch = paw ? -.23 : -0.08;
     if (view.data !== next || (!paw && view.fade)) {
       view.fade = null;
@@ -609,7 +609,7 @@
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       var source = refinePaws(clip);
       pawSlots = trackPaws(source.frames);
-      pawClips = [turnWheel(source, 0), turnWheel(source, 1)];
+      pawClip = turnWheel(source);
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
@@ -624,7 +624,7 @@
           if (view.data === mouth) paintFace();
         }
       };
-      view.setSession(pawClips[1], 0);
+      view.setSession(pawClip, 0);
 
       $('status').hidden = true;
       bind(); select(1); kick();
