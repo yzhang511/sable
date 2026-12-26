@@ -8,18 +8,19 @@ working directory, and ``--pack`` redoes only the cleanup and export from those 
 
     cd /u/yzhang39/sable/decoded_work/teaser
     python build_teaser_trials.py [--pack]
+    python build_teaser_trials.py --body-only
 
 Each clip frame is a 60 Hz time bin, and every 6th bin is used, so the clips play in real
 time at 10 frames per second.
 """
 
 import json
+from functools import lru_cache
 import sys
 import warnings
 from pathlib import Path
 
 import numpy as np
-from numba import njit
 from PIL import Image, ImageDraw
 from scipy.ndimage import (
     gaussian_filter,
@@ -32,9 +33,6 @@ from scipy.ndimage import (
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 from scipy.spatial import cKDTree
-import torch
-import torch.nn.functional as F
-from gsplat.cuda import _torch_impl as gs
 
 LATENTS = Path('/work/hdd/bfsr/xdai3/project3d/twoview3d_ckpts/beast_sable/'
                'ibl_pretrain_restricted_sessions/21047248/latents')
@@ -183,7 +181,6 @@ CLIPS = {
 }
 
 
-@njit
 def composite(order, centers, conics, radii, opacity, colors):
     """Front-to-back CPU splatting on white, matching the SABLE renderer's background."""
     image = np.zeros((320, 320), np.float32)
@@ -207,7 +204,15 @@ def composite(order, centers, conics, radii, opacity, colors):
     return image + trans
 
 
+@lru_cache(maxsize=1)
+def compiled_composite():
+    from numba import njit
+    return njit(composite)
+
+
 def render(xyz, g, poses, intr):
+    import torch
+    from gsplat.cuda import _torch_impl as gs
     cov, _ = gs._quat_scale_to_covar_preci(
         g[:, 54:58], (g[:, 51:54]-3).clamp(-10, -2).exp(), compute_preci=False)
     opacity = (g[:, 58]-2).clamp_min(-10).sigmoid()
@@ -219,7 +224,7 @@ def render(xyz, g, poses, intr):
     for i in range(2):
         color = gs._spherical_harmonics(3, xyz-poses[i, :3, 3], g[:, 3:51].reshape(-1, 16, 3))
         gray = (color+0.5).clamp_min(0).mean(-1)
-        views.append(composite(depth[i].argsort().numpy(), xy[i].numpy(), conic[i].numpy(),
+        views.append(compiled_composite()(depth[i].argsort().numpy(), xy[i].numpy(), conic[i].numpy(),
                                radii[i].numpy(), opacity.numpy(), gray.numpy()))
     return np.clip(np.stack(views)*255, 0, 255).astype('uint8')
 
@@ -268,8 +273,15 @@ def video_frame(session, trial, b):
     return np.stack(views)
 
 
-@torch.inference_mode()
 def decode(clip, trial):
+    import torch
+    with torch.inference_mode():
+        _decode(clip, trial)
+
+
+def _decode(clip, trial):
+    import torch
+    import torch.nn.functional as F
     """Turn one trial's tokens into 3D points and save them with the matching views."""
     session = clip['session']
     cameras = np.load(session_dir(session) / 'img_tokens_camera_parameters.npz')
@@ -329,7 +341,7 @@ def region_masks(clip):
     return np.stack(labels)
 
 
-def clean(xyz, poses, labels, clip):
+def clean(xyz, poses, labels, clip, dynamic=False):
     """Denoise depth along each camera ray and remove camera drift and offset.
 
     Args:
@@ -364,6 +376,8 @@ def clean(xyz, poses, labels, clip):
     # the head is clamped, so hold it and the plate at their typical depth, fading out over
     # the lower face; the paws are never averaged over time
     hold = np.clip((clip['head_rows']+15-rows)/30, 0, 1)*(labels == 1)+(labels == 2)
+    if dynamic:
+        hold = (labels == 2).astype(float)
     known = np.where(valid, smooth, np.nan)
     with warnings.catch_warnings():
         warnings.simplefilter('ignore', RuntimeWarning)
@@ -795,11 +809,13 @@ def pack(name, clip):
     poses = np.concatenate([t['pose'] for t in trials])
     xyz = np.concatenate([t['xyz'] for t in trials]).reshape(-1, 2, 320, 320, 3)
     n_frames = len(images)
+    dynamic = name == 'dec_body'
     sheet = np.concatenate([np.hstack(im) for im in images])
-    Image.fromarray(sheet).save(out / f'images/ibl/{name.replace("_", "-")}.webp', quality=88)
+    if not dynamic:
+        Image.fromarray(sheet).save(out / f'images/ibl/{name.replace("_", "-")}.webp', quality=88)
 
     labels = region_masks(clip)
-    xyz, valid, nose = clean(xyz, poses, labels, clip)
+    xyz, valid, nose = clean(xyz, poses, labels, clip, dynamic)
 
     # keep the same pixels over time, denser on the mouse, ordered mouse, rig, wheel
     # one random pixel per cell avoids visible scan lines
@@ -855,19 +871,20 @@ def pack(name, clip):
     midline = float(((nose*flip-center) @ rot / size)[0])
     print('midline', midline)
     view = (idx >= 320*320).astype('u1')
-    fill, fill_lum, fill_view = join_halves(coords, lum, view, region, midline)
-    coords = np.concatenate([coords, fill], axis=1)
-    lum = np.concatenate([lum, fill_lum.astype('u1')], axis=1)
-    view = np.concatenate([view, fill_view.astype('u1')])
-    region = np.concatenate([region, np.ones(len(fill_view), int)])
-    replaced, head, head_lum, head_view = rebuild_head(coords, lum, region, midline,
-                                                       clip['head_floor'])
-    coords = np.concatenate([coords[:, ~replaced], head], axis=1)
-    lum = np.concatenate([lum[:, ~replaced], head_lum.astype('u1')], axis=1)
-    view = np.concatenate([view[~replaced], head_view.astype('u1')])
-    region = np.concatenate([region[~replaced], np.ones(len(head_view), int)])
-    order = np.argsort(region, kind='stable')
-    coords, lum, view, region = coords[:, order], lum[:, order], view[order], region[order]
+    if not dynamic:
+        fill, fill_lum, fill_view = join_halves(coords, lum, view, region, midline)
+        coords = np.concatenate([coords, fill], axis=1)
+        lum = np.concatenate([lum, fill_lum.astype('u1')], axis=1)
+        view = np.concatenate([view, fill_view.astype('u1')])
+        region = np.concatenate([region, np.ones(len(fill_view), int)])
+        replaced, head, head_lum, head_view = rebuild_head(coords, lum, region, midline,
+                                                           clip['head_floor'])
+        coords = np.concatenate([coords[:, ~replaced], head], axis=1)
+        lum = np.concatenate([lum[:, ~replaced], head_lum.astype('u1')], axis=1)
+        view = np.concatenate([view[~replaced], head_view.astype('u1')])
+        region = np.concatenate([region[~replaced], np.ones(len(head_view), int)])
+        order = np.argsort(region, kind='stable')
+        coords, lum, view, region = coords[:, order], lum[:, order], view[order], region[order]
 
     # drop leftover strays: small groups detached from the scene in the same frame
     for points, light in zip(coords, lum):
@@ -878,9 +895,10 @@ def pack(name, clip):
         light[shown[np.bincount(group)[group] < 150]] = 0
     coords[lum == 0] = 0
     scale = float(np.abs(coords).max()/32767)
-    coords, lum, view, region = bridge_crown(name, coords, lum, view, region)
-    coords, lum, view, region = bridge_face(coords, lum, view, region)
-    balance_muzzle(coords, lum, view, region)
+    if not dynamic:
+        coords, lum, view, region = bridge_crown(name, coords, lum, view, region)
+        coords, lum, view, region = bridge_face(coords, lum, view, region)
+        balance_muzzle(coords, lum, view, region)
     straighten_posts(coords, lum, view, region)
     register_wheel(name, coords, lum, view, region, images)
     blob = bytearray(view.tobytes())
@@ -905,6 +923,10 @@ def pack(name, clip):
 
 def main():
     """Decode the trials unless only packing, then export both clips."""
+    if '--body-only' in sys.argv:
+        # Reuse the two decoded views without a fixed head or seam overlays.
+        pack('dec_body', CLIPS['teaser_spikes'])
+        return
     for name, clip in CLIPS.items():
         if '--pack' not in sys.argv:
             for trial in clip['trials']:

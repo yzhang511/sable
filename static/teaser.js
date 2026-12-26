@@ -217,14 +217,14 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   const video = element('video').getContext('2d');
   const recorded = new Image();
   recorded.src = 'static/images/ibl/dec-recorded.webp';
-  let mouthClip;
+  const detailClips = {};
   const partButtons = fig.querySelectorAll('#dec-parts button');
   let motion, region = 'Paws', previous = -1;
   function selectRegion(name) {
     region = name;
     const tongue = name === 'Tongue';
     element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
-    const clip = tongue ? mouthClip : data;
+    const clip = detailClips[name] || data;
     if (clip && model.data !== clip) model.setSession(clip, 0);
     const paws = name === 'Paws';
     model.pivot = tongue ? [0, 0, 0] : paws ? [0, -.32, -.21] : [0, -.10, 0];
@@ -278,18 +278,22 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   }
   function initDetail() {
     model.setSession(data, 0);
-    const tongueButton = fig.querySelector('#dec-parts button[disabled]');
-    loadClip('static/data/dec-mouth.json').then(clip => {
-      if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
-        info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
-        throw new Error('Mismatched mouth frames');
-      }
-      mouthClip = clip;
-      tongueButton.disabled = false;
-    }).catch(err => {
-      tongueButton.title = 'Mouth reconstruction unavailable';
-      console.warn(err);
-    });
+    for (const button of partButtons) {
+      const name = button.textContent;
+      if (name === 'Paws') continue;
+      const file = name === 'Tongue' ? 'dec-mouth' : 'dec_body';
+      loadClip('static/data/' + file + '.json').then(clip => {
+        if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
+          info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
+          throw new Error('Mismatched ' + name + ' frames');
+        }
+        detailClips[name] = clip;
+        button.disabled = false;
+      }).catch(err => {
+        button.title = name + ' reconstruction unavailable';
+        console.warn(err);
+      });
+    }
     data.meta.frames.forEach((frame,i) => {
       if (!frame.bin) trial.add(new Option('Trial ' + frame.trial, i));
     });

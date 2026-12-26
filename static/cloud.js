@@ -283,6 +283,10 @@
     for (var i = 0; i < n; i++) {
       var l = lum[i];
       if (l < MIN_LUM) continue;
+      // In the fixed left profile the far camera duplicates the chest outline.
+      // Retain both paws and the wheel below the overlap.
+      if (this.blendForelegs && i < this.data.meta.wheel_start &&
+          (i >= this.data.meta.rig_start || (view[i] && cur[3*i + 1] > -.22))) continue;
       if (mix !== null) {
         var hv = (Math.imul(i, 2654435761) >>> 0) / 4294967296;
         if (view[i] ? hv >= mix : hv >= 1 - mix) continue;
