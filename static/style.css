@@ -212,6 +212,19 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .bt-parts i { width: 8px; height: 8px; border-radius: 50%; }
 .bt-left-paw { background: #ffce6e; } .bt-right-paw { background: #f68a42; } .bt-tongue { background: #ff5868; } .bt-whiskers { background: #52d0be; }
 .bt-nose { background: #c8da58; } .bt-eyes { background: #ff9ed8; } .bt-ears { background: #5cbe68; }
+#bt-explore {
+  display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  border: 1px solid #b5d2fa; border-radius: 99px; padding: 3px 8px;
+  background: var(--accent-soft); color: #164f9e; font-size: .74rem; font-weight: 600;
+  line-height: 1.25; cursor: pointer;
+}
+#bt-explore:hover, #bt-explore:focus-visible { background: var(--accent); color: white; }
+#body-tuning .bt-grid .loop-head { flex-wrap: wrap; row-gap: 3px; }
+#body-tuning .bt-grid .loop-stage { margin-top: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  #bt-explore.hint { animation: cluster-hint 1.5s ease-out 2; }
+  @keyframes cluster-hint { from { box-shadow: 0 0 0 0 #2861b548; } to { box-shadow: 0 0 0 6px #2861b500; } }
+}
 .bt-grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 #body-tuning .bt-grid { grid-template-columns: minmax(0, 25fr) minmax(0, 36fr) minmax(0, 39fr); }
 .bt-grid .loop-panel { display: flex; flex-direction: column; }

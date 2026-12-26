@@ -273,6 +273,7 @@
     });
     $('about').textContent = paw ? '' : 'left camera';
     $('activity-title').textContent = neuron < 0 ? 'Neural activity' : 'Neural activity from 1 selected neuron';
+    $('explore').querySelector('span').textContent = neuron < 0 ? 'Explore clusters' : 'Next cluster';
     $('which').hidden = neuron >= 0;
     $('which').textContent = neuron < 0 ? 'recorded' : '';
     draw();
@@ -310,6 +311,19 @@
     cv.addEventListener('pointerleave', function () { hoverPart = hoverNeuron = -1; });
   }
   function bind() {
+    var explore = $('explore');
+    explore.disabled = false;
+    if (!reduced) new IntersectionObserver(function (entries, observer) {
+      if (!entries[0].isIntersecting) return;
+      explore.classList.add("hint");
+      observer.disconnect();
+    }).observe(explore);
+    explore.addEventListener('click', function () {
+      explore.classList.remove("hint");
+      touch();
+      var group = neuron < 0 ? part : (part + 1) % partCount;
+      select(group, ranks[group][0]);
+    });
     bindClick(mouse, function (e) { var j = pickPart(e); if (j >= 0) select(j); }, function (e) {
       hoverPart = pickPart(e); mouse.style.cursor = hoverPart >= 0 ? 'pointer' : 'default';
     });
