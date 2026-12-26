@@ -107,14 +107,6 @@
       return [w / 2 + f * x / d, h / 2 - f * y / d, d];
     }
     ctx.clearRect(0, 0, w, h);
-    ctx.lineWidth = dpr; ctx.font = 10 * dpr + 'px Inter, sans-serif'; ctx.textAlign = 'center';
-    // a small axis triad that turns with the points, fixed in the corner
-    var ox = 30 * dpr, oy = h - 30 * dpr, len = 17 * dpr;
-    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach(function (v, i) {
-      var x = v[0] * cy + v[2] * sy, y = v[1] * cp - (-v[0] * sy + v[2] * cy) * sp;
-      ctx.strokeStyle = '#5b6070'; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + len * x, oy - len * y); ctx.stroke();
-      ctx.fillStyle = '#9297a5'; ctx.fillText('PC' + (i + 1), ox + 1.5 * len * x, oy - 1.5 * len * y + 3 * dpr);
-    });
     // Keep the original neuron IDs for rate lookup and use the same points for hit testing.
     projected = [];
     data.xyz.forEach(function (v, i) {
@@ -123,22 +115,33 @@
       projected.push(at(v).concat(i));
     });
     projected.slice().sort(function (a, b) { return b[2] - a[2]; }).forEach(function (q) {
-      var i = q[3], g = data.group[i], size = 5.7 / q[2] * 2 * dpr, both = g === BOTH && isPaw(part), lit = neuron < 0 && (g === part || both);
+      var i = q[3], g = data.group[i], size = 7.2 / q[2] * 2 * dpr, both = g === BOTH && isPaw(part), lit = neuron < 0 && (g === part || both);
       if (both && lit) size *= 0.75;
       ctx.beginPath();
       if (lit) {
         // glow with the neuron's firing rate at this moment
         var v = sample(data.recorded, i);
-        ctx.fillStyle = rgba(groupColor(g), 0.31 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.fillStyle = rgba(groupColor(g), (both ? 0.43 : 0.63) + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
+        ctx.fillStyle = rgba(groupColor(g), 0.39 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.fillStyle = rgba(groupColor(g), (both ? 0.62 : 0.78) + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
       } else {
-        ctx.fillStyle = rgba(groupColor(g), 0.43); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
+        ctx.fillStyle = rgba(groupColor(g), 0.68); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
       }
       ctx.fill();
       if (i === neuron || i === hoverNeuron) {
         ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * dpr; ctx.beginPath(); ctx.arc(q[0], q[1], size * 1.9, 0, 7); ctx.stroke();
         if (i === neuron) { ctx.fillStyle = rgba(groupColor(g), 1); ctx.beginPath(); ctx.arc(q[0], q[1], size * 1.2, 0, 7); ctx.fill(); }
       }
+    });
+    ctx.lineWidth = dpr; ctx.font = 10 * dpr + 'px Inter, sans-serif'; ctx.textAlign = 'center';
+    // a small axis triad that turns with the points, fixed in the corner
+    var ox = 38 * dpr, oy = h - 29 * dpr, len = 15 * dpr;
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].forEach(function (v, i) {
+      var x = v[0] * cy + v[2] * sy, y = v[1] * cp - (-v[0] * sy + v[2] * cy) * sp;
+      ctx.strokeStyle = '#5b6070'; ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(ox + len * x, oy - len * y); ctx.stroke();
+      var label = 'PC' + (i + 1), tx = ox + 1.5 * len * x;
+      var ty = oy - (i === 1 ? 1.5 : 2.2) * len * y + 3 * dpr;
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 2 * dpr; ctx.strokeText(label, tx, ty);
+      ctx.lineWidth = dpr; ctx.fillStyle = '#adb3c2'; ctx.fillText(label, tx, ty);
     });
   }
   function pickNeuron(e) {
