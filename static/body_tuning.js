@@ -28,7 +28,7 @@
   var data, view, labels, ranks = [], clip, mouth;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
-  var spin = { yaw: 0.6, pitch: 0.3, drag: false, touched: false };
+  var spin = { yaw: 0.6, pitch: 0.3 };
   var projected = [];
   var mouse = $('mouse'), pca = $('pca'), rates = $('rates');
 
@@ -206,7 +206,7 @@
 
   /* ---------- state ---------- */
   function select(j, n) {
-    var close = j === 2 && n == null;
+    var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var next = close ? mouth : clip;
     if (view.data !== next) {
       view.pivot = close ? [0, 0, 0] : [0.02, -0.1, -0.05];
@@ -229,20 +229,18 @@
   function touch() { touched = true; }
   function draw() {
     if (!data) return;
-    if (!spin.touched) spin.yaw = 0.6 + 0.5 * Math.sin(clockAll * 0.3);
-    if (view.data !== mouth && !view.userTouched) { view.yaw = 1.12 * Math.sin(clockAll * 0.4 - 0.8); }
     view.setFrame(Math.floor(clock / SEG + 1e-9) % clip.frames.length, false);
     view.render(); view.dirty = false;
     drawPca(); drawRates();
   }
 
-  function dragOrClick(cv, onClick, onHover, onDrag) {
+  function bindClick(cv, onClick, onHover) {
     var down = null;
     cv.addEventListener('pointerdown', function (e) { down = { x: e.clientX, y: e.clientY, moved: false }; touch(); });
     cv.addEventListener('pointermove', function (e) {
       if (down) {
         var dx = e.clientX - down.x, dy = e.clientY - down.y;
-        if (down.moved || Math.hypot(dx, dy) > 4) { down.moved = true; if (onDrag) onDrag(e, dx, dy); }
+        if (down.moved || Math.hypot(dx, dy) > 4) { down.moved = true; }
         return;
       }
       onHover(e);
@@ -252,32 +250,25 @@
     cv.addEventListener('pointerleave', function () { hoverPart = hoverNeuron = -1; });
   }
   function bind() {
-    var start = null;
-    dragOrClick(mouse, function (e) { var j = pickPart(e); if (j >= 0) select(j); }, function (e) {
-      hoverPart = pickPart(e); mouse.style.cursor = hoverPart >= 0 ? 'pointer' : 'grab';
+    bindClick(mouse, function (e) { var j = pickPart(e); if (j >= 0) select(j); }, function (e) {
+      hoverPart = pickPart(e); mouse.style.cursor = hoverPart >= 0 ? 'pointer' : 'default';
     });
-    pca.addEventListener('pointerdown', function (e) { start = { yaw: spin.yaw, pitch: spin.pitch }; spin.touched = true; pca.setPointerCapture(e.pointerId); });
-    dragOrClick(pca, function (e) {
+    bindClick(pca, function (e) {
       var n = pickNeuron(e);
       if (n >= 0) select(best(n), n); else if (neuron >= 0) select(part);
-    }, function (e) { hoverNeuron = pickNeuron(e); pca.style.cursor = hoverNeuron >= 0 ? 'pointer' : 'grab'; },
-    function (e, dx, dy) {
-      spin.yaw = start.yaw + dx * 0.009;
-      spin.pitch = Math.max(-1.2, Math.min(1.2, start.pitch + dy * 0.007));
-      if (reduced) draw();
-    });
+    }, function (e) { hoverNeuron = pickNeuron(e); pca.style.cursor = hoverNeuron >= 0 ? 'pointer' : 'default'; });
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.addEventListener('click', function () { touch(); select(+b.dataset.part); });
     });
   }
 
   /* ---------- playback ---------- */
-  var clockAll = 0, last = null, raf = 0, visible = false;
+  var last = null, raf = 0, visible = false;
   function tick(now) {
     raf = 0;
     if (!visible || document.hidden || !mouse.clientWidth) { last = null; return; }
     var dt = last === null ? 0 : Math.min(0.05, (now - last) / 1000); last = now;
-    clock = (clock + dt) % (data.n_bins * data.bin); clockAll += dt;
+    clock = (clock + dt) % (data.n_bins * data.bin);
     if (!touched) {
       cycleClock += dt;
       if (cycleClock > CYCLE) { cycleClock = 0; select((part + 1) % data.parts.length); }
@@ -308,7 +299,8 @@
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
       });
-      view = new Cloud.View(mouse, { yaw: 0, pitch: -0.24, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
+      view = new Cloud.View(mouse, { interactive: false, spin: false, yaw: 0, pitch: -0.24, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
+      mouse.style.cursor = pca.style.cursor = 'default';
       mouse.style.touchAction = pca.style.touchAction = 'pan-y';
       var render = view.render;
       view.render = function () {
