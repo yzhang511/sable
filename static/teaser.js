@@ -217,30 +217,23 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   const video = element('video').getContext('2d');
   const recorded = new Image();
   recorded.src = 'static/images/ibl/dec-recorded.webp';
-  const mouth = element('mouth').getContext('2d');
-  const decodedLeft = part('decoded').querySelector('img');
   const focus = {
     Paws: [[0, -.32, -.21], 10],
-
+    Tongue: [[.03, .12, .19], 7.5],
     Body: [[0, -.14, -.13], 4]
   };
   let motion, region = 'Paws', previous = -1;
   function selectRegion(name) {
     region = name;
-    // The sparse head cloud does not resolve the tongue. Compare the same
-    // mouth crop in the recording and the decoder's left-camera render.
     const tongue = name === 'Tongue';
-    element('model').hidden = tongue;
-    mouth.canvas.hidden = !tongue;
-    element('heading').innerHTML = tongue ? 'Decoded view <small>Left</small>' : 'Decoded 3D <small>Drag to rotate</small>';
     element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
-    if (!tongue) {
-      [model.pivot, model.zoom] = focus[name];
-      model.pointScale = model.zoom / 3.5;
-      model.yaw = Math.PI / 2;
-      model.pitch = -.15;
-      model.dirty = true;
-    }
+    [model.pivot, model.zoom] = focus[name];
+    model.pointScale = model.zoom / 3.5;
+    model.roundSurface = tongue;
+    model.noseOverlay = tongue ? views[0].noseOverlay : null;
+    model.yaw = tongue ? -1.35 : Math.PI / 2;
+    model.pitch = tongue ? -.10 : -.15;
+    model.dirty = true;
     fig.querySelectorAll('#dec-parts button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
     previous = -1;
     if (data) drawAll();
@@ -279,10 +272,6 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     element('cursor').setAttribute('transform', 'translate(' + (30 + step*20) + ' 0)');
     const [x,y,size] = series.box;
     video.drawImage(recorded, x, y + 320*index, size, size, 0, 0, 320, 320);
-    if (region === 'Tongue') {
-      mouth.drawImage(decodedLeft, x, y + 320*index, size, size, 0, 0, 320, 320);
-      return;
-    }
     model.setFrame(index, false);
     model.render();
     model.dirty = false;
@@ -377,6 +366,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
 
   function enableNoses(overlays) {
     views.forEach(function (v, i) { v.noseOverlay = overlays[i]; });
+    if (region === 'Tongue') model.set('noseOverlay', overlays[0]);
     drawAll();
   }
 

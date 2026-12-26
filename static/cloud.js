@@ -325,8 +325,10 @@
         // point then slides between pixels instead of snapping to the grid.
         if (this.fade) gray *= this.fade[i];
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
-        var surface = this.data.meta.session === 'neuron-mouse' && !rig && !wheel;
-        if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
+        var surface = (this.roundSurface || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
+        // Keep the mouth samples at a consistent world radius as the canvas resizes.
+        if (surface) radius = this.roundSurface ? Math.max(1.5 * dpr, f * 0.013 / d)
+          : dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
           var wy = Math.min(1, radius + 0.5 - Math.abs(ry + 0.5 - py));
