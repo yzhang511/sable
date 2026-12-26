@@ -291,27 +291,22 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
-  // Trim only the stationary lip surface in the close-up. The encoding
-  // animation and the other part views keep the unmodified luminance.
-  function mouthCutaway() {
-    var xyz = clip.frames[0].xyz, scale = clip.meta.scale, hidden = [];
-    for (var i = 0; i < labels.length; i++) {
-      if (labels[i] !== 3) continue;
-      var k = 3 * i, x = xyz[k] * scale, y = xyz[k+1] * scale, z = xyz[k+2] * scale;
-      if (((x-.095)/.054)**2 + ((y-.064)/.011)**2 + ((z-.255)/.055)**2 > 1) continue;
-      if (clip.frames.every(function (f) {
-        return f.xyz[k] === xyz[k] && f.xyz[k+1] === xyz[k+1] && f.xyz[k+2] === xyz[k+2];
-      })) hidden.push(i);
-    }
-    return clip.frames.map(function (frame) {
-      var lum = frame.lum.slice();
-      hidden.forEach(function (i) { lum[i] = 0; });
-      return lum;
+  // Replace the fixed lower muzzle only in the tongue view. The motion
+  // comes from the same four trials before the head was stabilized.
+  function movingMuzzle(motion) {
+    return clip.frames.map(function (frame, k) {
+      var xyz = frame.xyz.slice(), lum = frame.lum.slice();
+      motion.indices.forEach(function (id, j) {
+        var sample = motion.frames[k][j];
+        xyz.set(sample.slice(0, 3), 3 * id);
+        lum[id] = sample[3];
+      });
+      return Object.assign({}, frame, { xyz: xyz, lum: lum });
     });
   }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/mouth_motion.json?v=1')]).then(function (res) {
       data = res[0]; clip = res[1];
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
       labels = b64(data.cloud_labels);
@@ -324,10 +319,15 @@
       });
       view = new Cloud.View(mouse, { yaw: 0, pitch: -0.24, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
       mouse.style.touchAction = pca.style.touchAction = 'pan-y';
-      var cutaway = mouthCutaway();
+      var original = clip.frames, moving = movingMuzzle(res[2]);
       var render = view.render;
       view.render = function () {
-        view.lum = view.zoom > 4 ? cutaway[view.frameIdx] : clip.frames[view.frameIdx].lum;
+        var frames = view.zoom > 4 ? moving : original;
+        if (clip.frames !== frames) {
+          clip.frames = frames;
+          view._copyFrame(view.cur, view.frameIdx);
+          view.lum = frames[view.frameIdx].lum;
+        }
         render.call(view);
         if (view.zbuf && mouse.width) paintParts();
       };
