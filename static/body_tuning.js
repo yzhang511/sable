@@ -572,12 +572,17 @@
       // inward in proportion to the tilt of the visible limb.
       var loss = Math.max(0, baseline - pose[0][1] - offsets[0][1]);
       var length = Math.max(1, pose[0][1] - pose[1][1]);
+      // Allow a small overlap at the wrist when the visible limb shortens.
+      // Taper it out over the upper half so the lower paw keeps its trajectory.
+      var overlap = Math.min(0.035 * length, 0.4 * loss);
       offsets[0][1] += loss;
       offsets[0][0] += loss * Math.min(0.65, Math.abs(pose[0][0] - pose[1][0]) / length);
       ids.forEach(function (id) {
         var j = 3*id;
         var t = (pose[0][1] - frame.xyz[j+1]) / Math.max(1, pose[0][1] - pose[1][1]);
         t = Math.max(0, Math.min(1, t));
+        var wrist = Math.max(0, 1 - 2*t);
+        frame.xyz[j+1] += Math.round(overlap * wrist*wrist * (3 - 2*wrist));
         for (var d = 0; d < 3; d++) {
           frame.xyz[j+d] += Math.round((1-t)*offsets[0][d] + t*offsets[1][d]);
         }
