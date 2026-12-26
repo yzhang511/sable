@@ -71,19 +71,31 @@
       var col = document.createElement('div');
       col.className = 'vb-col' + (r.ours ? ' is-ours' : '') + (r.hatch ? ' is-hatch' : '');
       col.innerHTML = '<span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '</span>';
-      if (r.paper) {
-        var link = document.createElement('a');
-        link.href = r.paper;
-        link.textContent = r.name;
-        link.setAttribute('aria-label', r.name + ' paper');
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        col.querySelector('.vb-name').replaceChildren(link);
-      }
       plot.appendChild(col);
       var bar = col.querySelector('.vb-bar');
       requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.height = pct(r.v) + '%'; }); });
-      if (!o.noTooltip && r.note) bindTip(bar, '<span class="benchmark-annotation">' + r.note + '</span>');
+      if (r.paper) {
+        bar.tabIndex = 0;
+        bar.setAttribute('aria-label', r.note + ', paper available');
+        var card = document.createElement('span');
+        card.className = 'vb-paper';
+        card.textContent = r.note;
+        var link = document.createElement('a');
+        link.href = r.paper.url;
+        link.textContent = r.paper.title;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        card.appendChild(link);
+        bar.appendChild(card);
+        bar.addEventListener('keydown', function (event) {
+          if (event.key === 'Escape') {
+            bar.focus();
+            card.hidden = true;
+          }
+        });
+        bar.addEventListener('mouseenter', function () { card.hidden = false; });
+        bar.addEventListener('focus', function () { card.hidden = false; });
+      } else if (!o.noTooltip && r.note) bindTip(bar, '<span class="benchmark-annotation">' + r.note + '</span>');
     });
     el.appendChild(plot);
     if (o.axis) {
@@ -99,7 +111,10 @@
     vbars($('dec-bars'), rows.map(function (row) {
       var value = row[psnr ? 1 : 3];
       return {name: row[0], ours: row[0] === 'SABLE', v: value,
-        paper: row[0] === 'BEAST' ? 'https://proceedings.iclr.cc/paper_files/paper/2026/hash/bee43378b65ec195a67f24709469dcaf-Abstract-Conference.html' : null,
+        paper: row[0] === 'BEAST' ? {
+          title: 'Animal behavioral analysis and neural encoding with transformer-based self-supervised pretraining',
+          url: 'https://proceedings.iclr.cc/paper_files/paper/2026/hash/bee43378b65ec195a67f24709469dcaf-Abstract-Conference.html'
+        } : null,
         note: row[0] === 'BEAST' && row[0] + ' · ' + value + (psnr ? ' ± ' + row[2] + ' dB (SE)' : ' SSIM')};
     }), {min: psnr ? 20 : .84, max: psnr ? 23 : .91, step: psnr ? 1 : .02,
       fmt: function (v, tick) { return v.toFixed(tick ? (psnr ? 0 : 2) : 3); }});

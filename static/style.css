@@ -344,3 +344,14 @@ footer b { color: var(--fg); }
   #dec-bars .vb-plot { margin-top: 12px; min-height: 88px; }
   #dec-grid .chart-card:first-child h4 { font-size: .88rem; }
 }
+
+/* Keep the paper link inside the bar's hover and keyboard focus area. */
+#dec-bars { container-type: inline-size; }
+.vb-col:has(.vb-paper):is(:hover, :focus-within) { z-index: 5; }
+.vb-paper {
+  display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%);
+  width: min(270px, 100cqw); padding: 10px 12px; background: white; color: var(--fg);
+  font-size: .82rem; line-height: 1.4; border-radius: 8px; box-shadow: 0 4px 20px #191a2333;
+}
+.vb-bar:is(:hover, :focus-within) .vb-paper { display: block; }
+.vb-paper a { display: block; margin-top: 5px; text-decoration: underline; }
