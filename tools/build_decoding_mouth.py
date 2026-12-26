@@ -27,6 +27,14 @@ else:
 out = Path('static/data')
 source = json.loads((out / 'teaser_spikes.json').read_text())
 left, top, size = json.loads((out / 'dec-motion.json').read_text())[region]['box']
+mouth = region == 'Tongue'
+if mouth:
+    # Extra cheek samples keep the edge of the cloud outside the angled view.
+    left, top, size = 8, 22, 128
+    yy, xx = np.mgrid[top:top+size, left:left+size]
+    # Static spout silhouette in this session's left camera (320 px).
+    tube = ((yy >= 97) & (xx <= np.interp(yy, [97, 103, 116, 122, 150],
+                                                [42, 47, 56, 56, 36])))
 # A fixed jittered grid avoids aliasing and flicker when the frame changes.
 rng = np.random.default_rng(47)
 y, x = np.mgrid[:size:step, :size:step].reshape(2, -1)
@@ -71,8 +79,22 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         light = image[crop].astype(float)
         # Reject isolated depth spikes, excluding dark background from smoothing.
         mask = light > (28 if args.body or args.paws else 78)
-        weight = gaussian_filter(mask.astype(float), 2.0)
-        depth = gaussian_filter(median_filter(depth, 7) * mask, 2.0) / np.maximum(weight, .001)
+        depth = median_filter(depth, 7)
+        if mouth:
+            # Exclude background depth jumps before estimating surface normals.
+            mask = (light > 56) & ~tube & (depth > .74) & (depth < 1.03)
+        sigma = 3 if mouth else 2
+        weight = gaussian_filter(mask.astype(float), sigma)
+        depth = gaussian_filter(depth * mask, sigma) / np.maximum(weight, .001)
+        if mouth:
+            # A soft upper-left light reveals curvature even on saturated fur.
+            dy, dx = np.gradient(depth)
+            slope = (rays[0, 1, 0] - rays[0, 0, 0]) * depth
+            normal = np.stack((dx, dy, slope), axis=-1)
+            normal /= np.maximum(np.linalg.norm(normal, axis=-1, keepdims=True), 1e-6)
+            diffuse = np.clip(normal @ [-.58, -.52, .62], 0, 1)
+            light = light * (.43 + .75 * diffuse)
+            mask &= weight > .28
         # The viewer's camera is 5.4 units from its pivot.
         d = depth[y, x] * (5.4 / .88)
         uv = rays[crop][y, x, :2] - center[:2]
@@ -90,7 +112,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
 focal = 1 / (rays[0, 1, 0] - rays[0, 0, 0])
-meta = dict(session=name, version=1, file=str(out/f'{name}.bin'), n_points=n,
+meta = dict(session=name, version=2 if mouth else 1, file=str(out/f'{name}.bin'), n_points=n,
             rig_start=n, wheel_start=n, scale=scale, zoom=round(float(focal)/(1.05*size), 4), frames=rows)
 (out/f'{name}.bin').write_bytes(blob)
 (out/f'{name}.json').write_text(json.dumps(meta))
