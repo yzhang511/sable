@@ -540,6 +540,47 @@
     }
   }
 
+  // Estimate the wrist and tip from bands of points, not individual outliers.
+  // Blend the two corrections down the limb so the wrist and toes can move
+  // differently without separating. All coordinates remain in clip units.
+  function stabilizeRightPaw(trial, ids) {
+    var poses = trial.map(function (frame) {
+      var xyz = frame.xyz;
+      var order = ids.slice().sort(function (a,b) { return xyz[3*b+1] - xyz[3*a+1]; });
+      var band = Math.max(1, Math.round(order.length * 0.1));
+      return [order.slice(0, band), order.slice(-band)].map(function (points) {
+        return [0,1,2].map(function (d) {
+          return points.reduce(function (sum,i) { return sum + xyz[3*i+d]; }, 0) / band;
+        });
+      });
+    });
+    var wristHeight = poses.map(function (p) { return p[0][1]; }).sort(function (a,b) { return a-b; });
+    var baseline = wristHeight[Math.floor(wristHeight.length/2)];
+    trial.forEach(function (frame,k) {
+      var pose = poses[k];
+      var offsets = pose.map(function (anchor, end) {
+        return anchor.map(function (x,d) {
+          var delta = 0;
+          [0.06, 0.24, 0.4, 0.24, 0.06].forEach(function (weight, j) {
+            var index = Math.max(0, Math.min(poses.length-1, k+j-2));
+            delta += weight * (poses[index][end][d] - x);
+          });
+          // Partial occlusion can make the visible wrist recede from the chest.
+          if (!end && d === 1) delta += 0.75 * Math.max(0, baseline - x - delta);
+          return delta;
+        });
+      });
+      ids.forEach(function (id) {
+        var j = 3*id;
+        var t = (pose[0][1] - frame.xyz[j+1]) / Math.max(1, pose[0][1] - pose[1][1]);
+        t = Math.max(0, Math.min(1, t));
+        for (var d = 0; d < 3; d++) {
+          frame.xyz[j+d] += Math.round((1-t)*offsets[0][d] + t*offsets[1][d]);
+        }
+      });
+    });
+  }
+
   function trackPaws(frames) {
     var slots = [[], []];
     labels.forEach(function (g,i) { if (g === 1 || g === 2) slots[g-1].push(i); });
@@ -569,6 +610,7 @@
           if (prev) refineMatches(prev, f, active);
         });
         if (count) smoothTracks(trial, active, samples);
+        if (count && ids === slots[1]) stabilizeRightPaw(trial, active);
       });
     }
     return slots[0].concat(slots[1]);
