@@ -1,7 +1,7 @@
-"""Export the spike decoder's left-camera mouth or body points before the static head rebuild.
+"""Export the spike decoder's left-camera mouth, paw or body points before the static head rebuild.
 
 Run from the site root with the directory of build_teaser_trials.py trial archives.
-Pass --body to export the full mouse instead of the mouth.
+Pass --paws for the paw crop or --body to export the full mouse instead of the mouth.
 """
 import json
 import argparse
@@ -13,9 +13,17 @@ from scipy.ndimage import gaussian_filter, median_filter
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument('archives', type=Path)
-parser.add_argument('--body', action='store_true')
+group = parser.add_mutually_exclusive_group()
+group.add_argument('--body', action='store_true')
+group.add_argument('--paws', action='store_true')
 args = parser.parse_args()
-region, name, step = ('Body', 'dec-body', 2) if args.body else ('Tongue', 'dec-mouth', 2)
+step = 2
+if args.paws:
+    region, name = 'Paws', 'dec-paws'
+elif args.body:
+    region, name = 'Body', 'dec-body'
+else:
+    region, name = 'Tongue', 'dec-mouth'
 out = Path('static/data')
 source = json.loads((out / 'teaser_spikes.json').read_text())
 left, top, size = json.loads((out / 'dec-motion.json').read_text())[region]['box']
@@ -62,14 +70,18 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         depth = camera[crop][..., 2]
         light = image[crop].astype(float)
         # Reject isolated depth spikes, excluding dark background from smoothing.
-        mask = light > (28 if args.body else 78)
+        mask = light > (28 if args.body or args.paws else 78)
         weight = gaussian_filter(mask.astype(float), 2.0)
         depth = gaussian_filter(median_filter(depth, 7) * mask, 2.0) / np.maximum(weight, .001)
         # The viewer's camera is 5.4 units from its pivot.
         d = depth[y, x] * (5.4 / .88)
         uv = rays[crop][y, x, :2] - center[:2]
-        uv += offset * (rays[0, 1, 0] - rays[0, 0, 0])
+        # The paw crop center lies between the two middle pixel centers.
+        uv += (offset + (.5 if args.paws else 0)) * (rays[0, 1, 0] - rays[0, 0, 0])
         coords = np.column_stack((uv[:, 0]*d, -uv[:, 1]*d, 5.4-d))
+        if args.paws:
+            # Enhance local contrast using only this decoded frame.
+            light = np.clip(light + .75 * (light - gaussian_filter(light, 10)), 0, 255)
         lum = np.where(mask[y, x], np.maximum(16, light[y, x]*.55), 0).astype('u1')
         coords[lum == 0] = 0
         blob.extend(bytes(-len(blob) % 2))
