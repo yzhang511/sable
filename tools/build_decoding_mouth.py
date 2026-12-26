@@ -33,13 +33,21 @@ if mouth:
     left, top, size = 8, 22, 128
     yy, xx = np.mgrid[top:top+size, left:left+size]
     # Static spout silhouette in this session's left camera (320 px).
-    tube = ((yy >= 97) & (xx <= np.interp(yy, [97, 103, 116, 122, 150],
-                                                [42, 47, 56, 56, 36])))
+    tube = (yy >= 99) & (xx <= np.interp(yy, [99, 101, 106, 116, 122, 150],
+                                                [40, 42, 45, 54, 54, 36]))
+    lip = (xx >= 36) & (xx <= 68) & (yy >= 88) & (yy <= 118) & ~tube
 # A fixed jittered grid avoids aliasing and flicker when the frame changes.
 rng = np.random.default_rng(47)
 y, x = np.mgrid[:size:step, :size:step].reshape(2, -1)
 y, x = np.array([y, x]) + rng.integers(step, size=(2, len(x)))
 y, x = np.minimum([y, x], size - 1)
+if mouth:
+    # Keep every pixel around the mouth, where thin features span only a few samples.
+    coarse_count = len(x)
+    fine = lip.copy()
+    fine[y, x] = False
+    fy, fx = np.nonzero(fine)
+    y, x = np.r_[y, fy], np.r_[x, fx]
 if args.body:
     # Exclude the support and head plate, retaining the muzzle, spout and wheel.
     area = Image.new('L', (size, size))
@@ -95,6 +103,15 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
             diffuse = np.clip(normal @ [-.58, -.52, .62], 0, 1)
             light = light * (.43 + .75 * diffuse)
             mask &= weight > .28
+            # Silhouette depths often jump to the background. Use local foreground
+            # depth only for visible lip samples supported by adjacent surface points.
+            edge = lip & (image[crop] >= 48) & (weight > .025)
+            mask |= edge
+            # Taper the extra sampling along the silhouette so it blends into
+            # the cheek rather than outlining the rectangular sampling area.
+            emphasis = np.clip((.85 - weight) / .65, 0, 1)
+            emphasis *= np.clip((68 - xx) / 12, 0, 1) * np.clip((yy - 88) / 6, 0, 1)
+            light[edge] += emphasis[edge] * 55
         # The viewer's camera is 5.4 units from its pivot.
         d = depth[y, x] * (5.4 / .88)
         uv = rays[crop][y, x, :2] - center[:2]
@@ -105,6 +122,10 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
             # Enhance local contrast using only this decoded frame.
             light = np.clip(light + .75 * (light - gaussian_filter(light, 10)), 0, 255)
         lum = np.where(mask[y, x], np.maximum(16, light[y, x]*.55), 0).astype('u1')
+        if mouth:
+            extra = np.arange(coarse_count, n)
+            retain = emphasis[y[extra], x[extra]]
+            lum[extra[np.abs(offset[extra, 0]) > .45 * retain]] = 0
         coords[lum == 0] = 0
         blob.extend(bytes(-len(blob) % 2))
         rows.append(dict(trial=trial, bin=int(b), xyz_offset=len(blob), lum_offset=len(blob)+6*n))
@@ -112,7 +133,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
 focal = 1 / (rays[0, 1, 0] - rays[0, 0, 0])
-meta = dict(session=name, version=2 if mouth else 1, file=str(out/f'{name}.bin'), n_points=n,
+meta = dict(session=name, version=3 if mouth else 1, file=str(out/f'{name}.bin'), n_points=n,
             rig_start=n, wheel_start=n, scale=scale, zoom=round(float(focal)/(1.05*size), 4), frames=rows)
 (out/f'{name}.bin').write_bytes(blob)
 (out/f'{name}.json').write_text(json.dumps(meta))

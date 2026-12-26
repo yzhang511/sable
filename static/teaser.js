@@ -226,11 +226,11 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
     const clip = tongue ? mouthClip : data;
     if (clip && model.data !== clip) model.setSession(clip, 0);
-    model.pivot = tongue ? [-.16, -.055, 0] : [0, -.32, -.21];
-    model.zoom = tongue ? clip.meta.zoom * 1.42 : 10;
+    model.pivot = tongue ? [-.20, -.10, -.10] : [0, -.32, -.21];
+    model.zoom = tongue ? clip.meta.zoom * 1.68 : 10;
     model.pointScale = tongue ? 1 : model.zoom / 3.5;
-    model.yaw = tongue ? -.32 : Math.PI / 2;
-    model.pitch = tongue ? .09 : -.15;
+    model.yaw = tongue ? -.19 : Math.PI / 2;
+    model.pitch = tongue ? -.12 : -.15;
     model.dirty = true;
     partButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
     previous = -1;
@@ -277,7 +277,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   function initDetail() {
     model.setSession(data, 0);
     const tongueButton = fig.querySelector('#dec-parts button[disabled]');
-    loadClip('static/data/dec-mouth.json?v=2').then(clip => {
+    loadClip('static/data/dec-mouth.json?v=3').then(clip => {
       if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
         info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
         throw new Error('Mismatched mouth frames');
