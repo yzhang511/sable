@@ -215,6 +215,9 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   const seek = element('seek'), trial = element('trial'), rate = element('rate');
   const model = new Cloud.View(element('model'), {discrete: true, spin: false, interactive: false});
   const video = element('video').getContext('2d');
+  const render = element('render').getContext('2d');
+  // Each row of the decoded sheet contains the left and right views, in that order.
+  const decodedLeft = part('decoded').querySelector('img');
   const recorded = new Image();
   recorded.src = 'static/images/ibl/dec-recorded.webp';
   let mouthClip;
@@ -243,51 +246,17 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   trial.onchange = () => jump(Number(trial.value));
   seek.oninput = () => jump(Number(trial.value) + Number(seek.value));
 
-  // Round each bend with a quadratic through adjacent midpoints. At each
-  // interior sample this weights the previous, current and next values 1:6:1.
-  function smoothTrace(values, offset, ceiling) {
-    const y = values.map(v => 128 - (v + offset) * 112 / ceiling);
-    let path = `M50 ${y[0]} L60 ${(y[0] + y[1]) / 2}`;
-    for (let i = 1; i < y.length - 1; i++) {
-      const x = 50 + i * 20;
-      path += ` Q${x} ${y[i]} ${x + 10} ${(y[i] + y[i+1]) / 2}`;
-    }
-    return path + ` L210 ${y[y.length - 1]}`;
-  }
-  function trace(start, series) {
-    // One least-squares vertical shift per region across all trials.
-    // Trial boundaries have no frame difference. Leave the raw samples intact.
-    const gaps = series.recorded.flatMap((v, i) =>
-      v == null || series.decoded[i] == null ? [] : [v - series.decoded[i]]);
-    const offset = gaps.reduce((sum, v) => sum + v, 0) / gaps.length;
-    const label = (offset > 0 ? '+' : '') + offset.toFixed(2);
-    element('legend').lastElementChild.textContent = '━ Decoded' + (offset ? ' ' + label : '');
-    const ceiling = Math.ceil(Math.max(...series.recorded, Math.max(...series.decoded) + offset) / 5) * 5;
-    let svg = '';
-    for (const tick of [0, ceiling / 2, ceiling]) {
-      const y = 128 - tick * 112 / ceiling;
-      svg += `<path d="M30 ${y}H210" stroke="var(--line)"/><text x="25" y="${y+4}" text-anchor="end">${tick}</text>`;
-    }
-    for (const [key, color] of [['recorded','accent'], ['decoded','sable']]) {
-      const trialValues = series[key].slice(start + 1, start + 10);
-      const path = smoothTrace(trialValues, key === 'decoded' ? offset : 0, ceiling);
-      svg += `<path d="${path}" fill="none" stroke="var(--${color})" stroke-width="2.5" stroke-linecap="round"/>`;
-    }
-    element('trace').querySelector('svg').innerHTML = `<g fill="var(--muted)" font-size="11">${svg}
-      <text x="30" y="145">0 s</text><text x="210" y="145" text-anchor="end">0.9 s</text></g>
-      <path id="dec-cursor" d="M0 8V130" stroke="var(--fg)" stroke-dasharray="3 2"/>`;
-  }
   function detail(index) {
     if (!motion || index === previous) return;
-    const step = index % 10, start = index - step, series = motion[region];
-    if (Math.floor(previous / 10) !== Math.floor(index / 10)) trace(start, series);
+    const step = index % 10, start = index - step;
     previous = index;
     trial.value = start;
     seek.value = step;
     element('time').value = (step * SEG).toFixed(1) + ' s';
-    element('cursor').setAttribute('transform', 'translate(' + (30 + step*20) + ' 0)');
-    const [x,y,size] = series.box;
-    video.drawImage(recorded, x, y + 320*index, size, size, 0, 0, 320, 320);
+    const [x, y, size] = motion[region].box;
+    const crop = [x, y + 320 * index, size, size, 0, 0, 320, 320];
+    video.drawImage(recorded, ...crop);
+    render.drawImage(decodedLeft, ...crop);
     model.setFrame(index, false);
     model.render();
     model.dirty = false;
@@ -311,7 +280,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     });
     Promise.all([fetch('static/data/dec-motion.json?v=2').then(r => r.json()), recorded.decode()])
       .then(([series]) => { motion = series; selectRegion(region); })
-      .catch(() => { element('trace').textContent = 'Could not load the recorded comparison.'; });
+      .catch(() => { element('video').parentElement.textContent = 'Could not load the recorded comparison.'; });
   }
 
   function drawAll() {
