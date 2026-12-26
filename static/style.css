@@ -311,8 +311,10 @@ footer b { color: var(--fg); }
 #enc-bars .vb-plot { margin-top: 28px; margin-bottom: 66px; }
 .vb-axis { position: absolute; left: -9px; top: 50%; writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); font-size: 0.75rem; color: var(--muted); }
 
-.chart-card .enc-benchmark-title { margin-bottom: 3px; font-size: clamp(0.75rem, 1.15vw, 0.95rem); white-space: nowrap; }
+.chart-card .enc-benchmark-title { margin-bottom: 12px; font-size: 0.95rem; line-height: 1.4; text-wrap: balance; }
 
 #tip { background: #fff; }
 
 #tip:has(.benchmark-annotation) { max-width: 165px; padding: 8px 10px; line-height: 1.4; }
+
+.vb-axis-arrow { cursor: help; font-weight: 700; padding: 3px; }

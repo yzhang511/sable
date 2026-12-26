@@ -67,7 +67,10 @@
       if (!o.noTooltip) bindTip(bar, '<span class="benchmark-annotation">' + r.note + '</span>');
     });
     el.appendChild(plot);
-    if (o.axis) el.insertAdjacentHTML('afterbegin', '<span class="vb-axis">' + o.axis + '</span>');
+    if (o.axis) {
+      el.insertAdjacentHTML('afterbegin', '<span class="vb-axis">' + o.axis + ' <span class="vb-axis-arrow" aria-label="Higher bps, better neural prediction">↑</span></span>');
+      bindTip(el.querySelector('.vb-axis-arrow'), 'Higher bps, better neural prediction');
+    }
   }
 
   // encoding (Fig. 4B)
