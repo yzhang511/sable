@@ -125,14 +125,14 @@
       <!-- decoding -->
       <div class="panel" id="decoding" role="tabpanel" aria-labelledby="tab-decoding" hidden>
         <div class="loop-row loop-decode">
-          <div class="loop-row-head"><h3><b>Decode</b> 3D behavior from neural activity</h3><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
+          <div class="loop-row-head"><h3><b>Predict</b> 3D behavior from neural activity</h3><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
           <div class="loop-grid">
             <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>recorded firing rates</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-spikes" role="img" aria-label="Recorded firing rates of 48 Mouse B neurons during the four decoded trials"></canvas></div></div>
             <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from spikes</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-dec" role="img" aria-label="Mouse B point cloud decoded from spikes, with its front paws at the wheel"></canvas></div></div>
+            <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>predicted from spikes</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-dec" role="img" aria-label="Mouse B point cloud decoded from spikes, with its front paws at the wheel"></canvas></div></div>
             <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
             <div class="loop-panel">
-              <div class="loop-head"><span>Decoded views</span><small>Left · Right</small></div>
+              <div class="loop-head"><span>Decoded camera views</span><small>Left · Right</small></div>
               <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-decoded"><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Left view rendered from the spike-decoded 3D Gaussians"></div><div class="loop-view"><img src="static/images/ibl/teaser-spikes.webp?v=3" alt="Right view rendered from the spike-decoded 3D Gaussians"></div></div></div>
             </div>
           </div>
