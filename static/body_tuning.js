@@ -25,7 +25,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth, pawIds, pawClip;
+  var data, view, labels, ranks = [], clip, mouth, pawClip;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -231,8 +231,8 @@
     var next = paw ? pawClip : close ? mouth : clip;
     view.pivot = paw ? [0.02, -0.43, -0.1] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
     view.zoom = paw ? 5.8 : close ? mouth.meta.zoom : 3.6;
-    view.pointScale = paw ? view.zoom / 3.5 : 1;
-    view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j));
+    view.pointScale = paw ? view.zoom / 2.55 : 1;
+    view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j).map(function (c) { return Math.round(0.75 * c + 0.25 * 255); }));
     view.yaw = close ? 0.19 : 0;
     view.pitch = paw ? -0.12 : close ? -0.08 : -0.24;
     if (view.data !== next || (!paw && view.fade)) {
@@ -259,7 +259,6 @@
       var next = frame + 1;
       if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
       view.setBlend(frame, next, t - frame);
-      interpolatePaws(frame, next, t - frame);
     } else {
       view.setFrame(frame, false);
     }
@@ -323,7 +322,7 @@
     labels.forEach(function (label, i) {
       if (isPaw(label - 1)) slots[label - 1].push(i);
     });
-    pawIds = slots[0].slice(0, counts[0]).concat(slots[1].slice(0, counts[1]));
+    var pawIds = slots[0].slice(0, counts[0]).concat(slots[1].slice(0, counts[1]));
     if (tracks.length !== 4 * pawIds.length * source.frames.length) throw new Error('Mismatched paw clip');
     return source.frames.map(function (frame, k) {
       var xyz = frame.xyz.slice(), lum = frame.lum.slice();
@@ -346,7 +345,7 @@
       [frames[k - 1], frames[k + 1]].forEach(function (neighbor) {
         if (!neighbor || neighbor.info.trial !== frame.info.trial) return;
         for (var i = 0; i < labels.length; i++) {
-          if (isPaw(labels[i] - 1) || frame.lum[i] < 16 || neighbor.lum[i] < 16) continue;
+          if (frame.lum[i] < 16 || neighbor.lum[i] < 16) continue;
           var j = 3 * i, a = frame.xyz, b = neighbor.xyz;
           var dx = b[j] - a[j], dy = b[j+1] - a[j+1], dz = b[j+2] - a[j+2];
           var distance2 = dx*dx + dy*dy + dz*dz;
@@ -358,29 +357,29 @@
           lum[i] += Math.round(weight * (neighbor.lum[i] - frame.lum[i]));
         }
       });
+      // Average local motion corrections, not positions, to retain the surface shape.
+      var cells = new Map(), size = 0.04 / source.meta.scale;
+      var keys = new Int32Array(labels.length);
+      for (var i = 0; i < labels.length; i++) {
+        if (lum[i] < 16) continue;
+        var j = 3*i, a = frame.xyz;
+        var key = Math.floor(a[j]/size) + 256*Math.floor(a[j+1]/size) + 65536*Math.floor(a[j+2]/size);
+        keys[i] = key;
+        var cell = cells.get(key);
+        if (!cell) cells.set(key, cell = [0, 0, 0, 0]);
+        for (var d = 0; d < 3; d++) cell[d] += xyz[j+d] - a[j+d];
+        cell[3]++;
+      }
+      for (var i = 0; i < labels.length; i++) {
+        if (lum[i] < 16) continue;
+        var cell = cells.get(keys[i]);
+        for (var d = 0; d < 3; d++) {
+          var j = 3*i+d;
+          xyz[j] += Math.round(0.5 * (cell[d]/cell[3] - (xyz[j] - frame.xyz[j])));
+        }
+      }
       return Object.assign({}, frame, { xyz: xyz, lum: lum });
     });
-  }
-
-  // Monotone cubic interpolation eases changes in velocity without overshoot.
-  function tangent(a, b) { return a*b > 0 ? 2*a*b/(a+b) : 0; }
-  function interpolatePaws(k, next, t) {
-    var frames = clip.frames, a = frames[k], b = frames[next];
-    var prev = frames[k-1], after = frames[next+1];
-    if (!prev || prev.info.trial !== a.info.trial) prev = a;
-    if (!after || after.info.trial !== b.info.trial) after = b;
-    var u = 1-t, blend = t*t*(3-2*t);
-    for (var i = 0; i < pawIds.length; i++) {
-      var id = pawIds[i];
-      view.fade[id] = 1;
-      view.lum[id] = Math.round(a.lum[id]*u + b.lum[id]*t);
-      for (var j = 3*id; j < 3*id+3; j++) {
-        var delta = b.xyz[j] - a.xyz[j];
-        var start = tangent(a.xyz[j]-prev.xyz[j], delta);
-        var end = tangent(delta, after.xyz[j]-b.xyz[j]);
-        view.cur[j] = (a.xyz[j] + blend*delta + t*u*(u*start-t*end))*clip.meta.scale;
-      }
-    }
   }
 
   function start() {
@@ -394,9 +393,10 @@
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
+      // The front camera uses the original samples across the paw/forelimb boundary.
+      pawClip = Object.assign({}, clip, { frames: smoothBody(clip) });
       // Keep the neuron viewer's point sizing local to this panel.
       clip = Object.assign({}, clip, { frames: trackedFrames(clip, new Int16Array(res[3])), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
-      pawClip = Object.assign({}, clip, { frames: smoothBody(clip) });
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);

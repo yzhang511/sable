@@ -337,7 +337,6 @@
         var surface = (mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
         if (decodedMouth) radius = Math.max(.92 * dpr, extent / 132) * (5.4 / d);
         else if (mouth) radius = Math.max(1.05 * dpr, Math.min(w, h) / 121);
-        else if (tinted) radius = dpr * this.pointScale;
         else if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
