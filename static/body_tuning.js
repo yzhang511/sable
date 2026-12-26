@@ -655,25 +655,25 @@
     return slots[0].concat(slots[1]);
   }
 
-  // Matched samples can travel farther than the generic depth cutoff. Use
-  // monotone cubic interpolation so turns slow down without overshooting.
-  function slope(a,b) { return a*b > 0 ? 2*a*b/(a+b) : 0; }
+  // Uniform cubic B-spline weights keep position, velocity and acceleration
+  // continuous across frame boundaries. Repeat endpoints within each trial
+  // so the final bin eases into the last observation without borrowing data.
   function blendPaws(k, next, t) {
-    if (k === next) return;
     var frames = view.data.frames, a = frames[k], b = frames[next];
-    var prev = frames[k-1], after = frames[next+1], u = 1-t;
-    if (prev && prev.info.trial !== a.info.trial) prev = null;
-    if (after && after.info.trial !== b.info.trial) after = null;
+    var prev = frames[k-1], after = frames[next+1];
+    if (!prev || prev.info.trial !== a.info.trial) prev = a;
+    if (!after || after.info.trial !== b.info.trial) after = b;
+    var u = 1-t, wp = u*u*u / 6, wn = t*t*t / 6;
+    var wa = (4 - 6*t*t + 3*t*t*t) / 6, wb = 1 - wp - wa - wn;
+    var scale = view.data.meta.scale;
     for (var m = 0; m < pawSlots.length; m++) {
       var i = pawSlots[m];
       if (a.lum[i] < 16 || b.lum[i] < 16) continue;
+      var p = prev.lum[i] >= 16 ? prev : a, q = after.lum[i] >= 16 ? after : b;
       view.fade[i] = 1;
-      view.lum[i] = Math.round(a.lum[i]*u + b.lum[i]*t);
+      view.lum[i] = Math.round(wp*p.lum[i] + wa*a.lum[i] + wb*b.lum[i] + wn*q.lum[i]);
       for (var j = 3*i; j < 3*i+3; j++) {
-        var delta = b.xyz[j]-a.xyz[j];
-        var p = prev ? slope(a.xyz[j]-prev.xyz[j], delta) : delta;
-        var q = after ? slope(delta, after.xyz[j]-b.xyz[j]) : 0;
-        view.cur[j] = (a.xyz[j] + t*t*(3-2*t)*delta + t*u*(u*p-t*q))*view.data.meta.scale;
+        view.cur[j] = (wp*p.xyz[j] + wa*a.xyz[j] + wb*b.xyz[j] + wn*q.xyz[j]) * scale;
       }
     }
   }
