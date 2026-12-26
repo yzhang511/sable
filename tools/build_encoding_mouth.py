@@ -12,7 +12,7 @@ from scipy.ndimage import gaussian_filter, median_filter
 
 out = Path('static/data')
 source = json.loads((out / 'teaser_video.json').read_text())
-left, top, size = 25, 72, 76
+left, top, size = 25, 48, 108
 # Visible extensions toward the spout, traced in the 320px left camera.
 # Stop at the lip and exclude the reflective metal tip.
 extensions = {
@@ -38,10 +38,10 @@ offset = rng.uniform(-.38, .38, (len(x), 2))
 keep = rng.random(len(x)) < .65
 n = len(x)
 blob = bytearray(n)
-scale = 1 / 8192
+scale = 1 / 4096
 rows = []
 # Register each trial to the same crop.
-uv = (np.column_stack((x, y)) + offset + .5 - size/2) / size
+uv = (np.column_stack((x, y)) + offset + .5 - [38, 62]) / 76
 u, v = np.meshgrid(np.arange(size)+left, np.arange(size)+top)
 tube = (v >= 123) & (u <= np.minimum(72, v - 56))
 
@@ -64,7 +64,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         depth = gaussian_filter(median_filter(depth, 7) * mask, 2.0) / np.maximum(weight, .001)
         # The viewer's camera is 5.4 units from its pivot.
         # Register depth against the cheek, limiting silhouette outliers.
-        cheek = depth[12:28, 40:60]
+        cheek = depth[36:52, 40:60]
         reference = np.median(cheek[cheek > 0])
         z = 1.35 * np.tanh(9 * (reference - depth[y, x]) / reference)
         d = 5.4 - z
@@ -77,9 +77,9 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         lum[visible] = np.clip(lum[visible].astype(float) + 30*z[visible] + 14, 16, 150)
         coords[~visible] = 0
         # Follow the snout edge and select only visible strands outside it.
-        edge = np.argmax(mask[14:24], axis=1)
+        edge = np.argmax(mask[38:48], axis=1)
         nx = int(np.median(edge)) + 4
-        ny = int(np.argmin(np.convolve(edge, np.ones(3), mode='valid'))) + 15
+        ny = int(np.argmin(np.convolve(edge, np.ones(3), mode='valid'))) + 39
         nose = (x-nx)**2 + (y-ny)**2 < 36
         hairs = (x+left >= 33) & (x+left <= 54) & (y+top >= 98) & (y+top <= 114)
         hairs &= x+left < 46 + .75*(y+top-98)
@@ -94,7 +94,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         blob.extend(np.rint(coords/scale).clip(-32767,32767).astype('<i2').tobytes())
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
-meta = dict(session='enc-mouth', version=5, file=str(out/'enc-mouth.bin'), n_points=n,
-            rig_start=n, wheel_start=n, scale=scale, zoom=.91, frames=rows)
+meta = dict(session='enc-mouth', version=6, file=str(out/'enc-mouth.bin'), n_points=n,
+            rig_start=n, wheel_start=n, scale=scale, zoom=1.15, frames=rows)
 (out/'enc-mouth.bin').write_bytes(blob)
 (out/'enc-mouth.json').write_text(json.dumps(meta))
