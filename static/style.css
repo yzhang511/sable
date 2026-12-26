@@ -330,7 +330,7 @@ footer b { color: var(--fg); }
 #dec-bars .vb-plot { flex: 1; min-height: 95px; height: auto; margin: 16px 0 39px 34px; }
 #dec-note { line-height: 20px; }
 #dec-bars .vb-bar b, #dec-bars .vb-name { font-size: clamp(.68rem, 1vw, .81rem); }
-#dec-video, #dec-render { object-fit: contain; }
+#dec-video, #dec-render { object-fit: cover; }
 @media (max-width: 760px) {
   #dec-grid .bt-grid .loop-panel:last-child { grid-column: auto; }
   #dec-grid .bt-grid .loop-panel:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }

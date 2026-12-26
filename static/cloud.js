@@ -64,6 +64,7 @@
     this.showCams = !!opts.showCams;
     this.spin = !!opts.spin;
     this.zoom = opts.zoom || 1;
+    this.cover = !!opts.cover;
     this.pointScale = opts.pointScale || 1;
     this.baseYaw = opts.yaw != null ? opts.yaw : 0.35;
     this.basePitch = opts.pitch != null ? opts.pitch : 0.12;
@@ -255,7 +256,9 @@
     zbuf.fill(1e9);
     var cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
     var D = this.discrete ? 5.4 : 3.4;
-    var f = Math.min(w, h) * 1.05 * this.zoom;
+    // Match the centered cover crop of the adjacent square videos.
+    var extent = this.cover ? Math.max(w, h) : Math.min(w, h);
+    var f = extent * 1.05 * this.zoom;
     var ox = w / 2, oy = h / 2, pivot = this.pivot;
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
     // Leave visible gaps between samples in the left-camera mouth crop.
@@ -332,7 +335,7 @@
         var tinted = this.pointTint && this.pointTint.labels[i] === this.pointTint.label;
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
         var surface = (mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
-        if (decodedMouth) radius = Math.max(.92 * dpr, Math.min(w, h) / 132) * (5.4 / d);
+        if (decodedMouth) radius = Math.max(.92 * dpr, extent / 132) * (5.4 / d);
         else if (mouth) radius = Math.max(1.05 * dpr, Math.min(w, h) / 121);
         else if (tinted) radius = dpr * this.pointScale;
         else if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);

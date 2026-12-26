@@ -213,7 +213,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   // The detail view shares the spike clip and clock with the pipeline above.
   const element = name => document.getElementById('dec-' + name);
   const seek = element('seek'), trial = element('trial'), rate = element('rate');
-  const model = new Cloud.View(element('model'), {discrete: true, spin: false, interactive: false});
+  const model = new Cloud.View(element('model'), {cover: true, discrete: true, spin: false, interactive: false});
   const video = element('video').getContext('2d');
   const render = element('render').getContext('2d');
   // Each row of the decoded sheet contains the left and right views, in that order.
@@ -246,6 +246,36 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   trial.onchange = () => jump(Number(trial.value));
   seek.oninput = () => jump(Number(trial.value) + Number(seek.value));
 
+  // The spout is stationary in the left camera. Feather its outline once
+  // in crop coordinates, then composite only over the decoded Tongue view.
+  function spoutMask([x, y, size]) {
+    const mask = document.createElement('canvas');
+    mask.width = mask.height = 320;
+    const ctx = mask.getContext('2d');
+    ctx.scale(320 / size, 320 / size);
+    ctx.translate(-x, -y);
+    // Blend into the dark background beyond the blurred edges of the spout.
+    const background = ctx.createLinearGradient(0, 95, 0, 137);
+    background.addColorStop(0, '#171717');
+    background.addColorStop(1, '#101010');
+    ctx.fillStyle = background;
+    ctx.beginPath();
+    ctx.moveTo(0, 124);
+    ctx.quadraticCurveTo(34, 91, 39, 94);
+    ctx.quadraticCurveTo(50, 98, 59, 116);
+    ctx.quadraticCurveTo(63, 123, 47, 146);
+    ctx.lineTo(0, 146);
+    ctx.closePath();
+    ctx.fill();
+    const soft = document.createElement('canvas');
+    soft.width = soft.height = 320;
+    const blend = soft.getContext('2d');
+    blend.filter = 'blur(6px)';
+    blend.drawImage(mask, -8, 0, 328, 328);
+    blend.drawImage(mask, -8, 0, 328, 328);
+    return soft;
+  }
+  let tubeMask;
   function detail(index) {
     if (!motion || index === previous) return;
     const step = index % 10, start = index - step;
@@ -257,6 +287,10 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     const crop = [x, y + 320 * index, size, size, 0, 0, 320, 320];
     video.drawImage(recorded, ...crop);
     render.drawImage(decodedLeft, ...crop);
+    if (region === 'Tongue') {
+      if (!tubeMask) tubeMask = spoutMask(motion.Tongue.box);
+      render.drawImage(tubeMask, 0, 0);
+    }
     model.setFrame(index, false);
     model.render();
     model.dirty = false;
