@@ -254,9 +254,9 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .num-table .grp td { color: var(--muted); font-size: 0.75rem; font-weight: 600; padding-top: 10px; border-bottom: 0; }
 .num-table .best { color: var(--sable-2); font-weight: 700; }
 
-.tip { position: fixed; z-index: 50; max-width: 280px; background: #f3f4f8; color: #0b0b0d; font-size: 1rem; line-height: 1.4; padding: 8px 11px; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,0.5); pointer-events: none; }
+.tip { position: fixed; z-index: 50; max-width: 280px; background: #f3f4f8; color: #0b0b0d; font-size: 1.125rem; line-height: 1.4; padding: 8px 11px; border-radius: 8px; box-shadow: 0 8px 28px rgba(0,0,0,0.5); pointer-events: none; }
 .tip b { display: block; }
-.tip-sub { display: block; color: #5c5f6a; font-size: 0.95rem; }
+.tip-sub { display: block; color: #5c5f6a; font-size: inherit; }
 .tip-val { display: block; margin-top: 2px; font-variant-numeric: tabular-nums; }
 
 /* ---------- model diagram ---------- */
@@ -309,7 +309,7 @@ footer b { color: var(--fg); }
 
 #enc-bars { position: relative; padding-left: 14px; }
 #enc-bars .vb-plot { margin-top: 28px; margin-bottom: 66px; }
-.vb-axis { position: absolute; left: -14px; top: 0; height: 190px; display: flex; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--muted); }
+.vb-axis { position: absolute; left: -9px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--muted); }
 .vb-axis-text { writing-mode: vertical-rl; transform: rotate(180deg); }
 
 .chart-card .enc-benchmark-title { margin-bottom: 12px; font-size: 0.95rem; line-height: 1.4; text-wrap: balance; }
@@ -318,4 +318,4 @@ footer b { color: var(--fg); }
 
 #tip:has(.benchmark-annotation) { max-width: 165px; padding: 8px 10px; line-height: 1.4; }
 
-.vb-axis-arrow { display: inline-block; writing-mode: horizontal-tb; cursor: help; font-size: 1.15rem; font-weight: 700; line-height: 1; padding: 5px 2px; pointer-events: auto; }
+.vb-axis-arrow { display: inline-block; writing-mode: horizontal-tb; cursor: help; font-size: 1.15rem; font-weight: 700; line-height: 1; padding: 2px; pointer-events: auto; }
