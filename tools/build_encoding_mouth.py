@@ -3,7 +3,7 @@
 Run from the site root with the directory of build_teaser_trials.py trial archives.
 """
 import json
-from build_tongue_samples import MASKS
+from PIL import Image, ImageDraw
 import sys
 from pathlib import Path
 
@@ -12,7 +12,16 @@ from scipy.ndimage import gaussian_filter, median_filter
 
 out = Path('static/data')
 source = json.loads((out / 'teaser_video.json').read_text())
-left, top, size = 25, 70, 60
+left, top, size = 21, 72, 76
+# Visible extensions toward the spout, traced in the 320px left camera.
+# Stop at the lip and exclude the reflective metal tip.
+extensions = {
+    1: [(67,117),(74,118),(79,127),(79,136),(76,139),(73,139),(73,133),(66,124)],
+    3: [(65,115),(74,117),(74,125),(66,125),(64,122)],
+    17: [(70,119),(75,119),(77,127),(73,127),(70,125)],
+    29: [(64,117),(72,117),(74,127),(69,126),(64,123)],
+    37: [(64,116),(72,117),(73,125),(67,125),(64,123)],
+}
 # A fixed jittered grid avoids aliasing and flicker when the frame changes.
 rng = np.random.default_rng(47)
 y, x = np.mgrid[:size:1, :size:1].reshape(2, -1)
@@ -50,26 +59,28 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         coords[lum == 0] = 0
         # Follow the leading edge of the muzzle. The whisker pad is a
         # regional proxy because individual hairs are below crop resolution.
-        edge = np.argmax(mask[16:26], axis=1)
+        edge = np.argmax(mask[14:24], axis=1)
         nx = int(np.median(edge)) + 4
-        ny = int(np.argmin(np.convolve(edge, np.ones(3), mode='valid'))) + 17
+        ny = int(np.argmin(np.convolve(edge, np.ones(3), mode='valid'))) + 15
         face = {}
         for name, cx, cy, rx, ry in [('nose', nx, ny, 6, 6),
                                      ('whiskers', nx+15, ny+5, 10, 8)]:
             region = ((x-cx)/rx)**2 + ((y-cy)/ry)**2 < 1
             face[name] = np.flatnonzero(region & (lum > 0)).tolist()
-        if len(rows) in MASKS:
-            first, spans = MASKS[len(rows)]
-            face['tongue'] = [i for j, (a, b) in enumerate(spans)
-                              for col in range(a, b+1)
-                              if lum[i := (first+j-top)*size + col-left]]
+        # Include visible fine whiskers below the nose, above the spout.
+        hairs = (x+left >= 33) & (x+left <= 54) & (y+top >= 98) & (y+top <= 114)
+        face['whiskers'].extend(np.flatnonzero(hairs & (lum > 0)).tolist())
+        if len(rows) in extensions:
+            outline = Image.new('L', (size, size))
+            ImageDraw.Draw(outline).polygon([(u-left, v-top) for u,v in extensions[len(rows)]], fill=1)
+            face['tongue'] = np.flatnonzero(np.asarray(outline)[y,x] & (lum > 0)).tolist()
         blob.extend(bytes(-len(blob) % 2))
         rows.append(dict(face=face, trial=trial, bin=int(b), xyz_offset=len(blob), lum_offset=len(blob)+6*n))
         blob.extend(np.rint(coords/scale).clip(-32767,32767).astype('<i2').tobytes())
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
 focal = 1 / (rays[0, 1, 0] - rays[0, 0, 0])
-meta = dict(session='enc-mouth', version=1, file=str(out/'enc-mouth.bin'), n_points=n,
+meta = dict(session='enc-mouth', version=3, file=str(out/'enc-mouth.bin'), n_points=n,
             rig_start=n, wheel_start=n, scale=scale, zoom=round(float(focal)/(1.05*size), 4), frames=rows)
 (out/'enc-mouth.bin').write_bytes(blob)
 (out/'enc-mouth.json').write_text(json.dumps(meta))
