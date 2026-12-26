@@ -1,8 +1,7 @@
 /* Interactive "neurons tuned to body parts" panel in the encoding tab (Mouse A).
  *
  * Click a body part on the 3D mouse: its neurons light up in the PCA scatter and their firing
- * rates play next to the movement of that part. Click a neuron: the mouse is colored by that
- * neuron's tuning and its recorded and predicted rates are drawn.
+ * rates play next to the movement of that part. Clicking a neuron opens its body-part view and rate traces.
  *
  * Data: static/data/body_tuning.json, written by tools/build_body_tuning.py. The cloud uses
  * the same session as the Encoding animation.
@@ -66,14 +65,6 @@
       return [w / 2 + f * x1 / d, h / 2 - f * y2 / d, d];
     };
   }
-  // how strongly each part is colored now
-  function partWeights() {
-    return data.parts.map(function (_, j) {
-      if (neuron >= 0) return data.tuning[neuron][j];
-      if (j === part) return 1;
-      return j === hoverPart ? 0.55 : 0;
-    });
-  }
   function paintFace() {
     var name = data.parts[part];
     var ids = mouth.frames[view.frameIdx].info.face[name];
@@ -90,24 +81,6 @@
     });
     ctx.fill();
   }
-  function paintParts() {
-    var ctx = view.ctx, at = projector(), weights = partWeights();
-    var r = (view.fade ? 2.1 : 1.05) * dpr, w = mouse.width, h = mouse.height;
-    for (var i = 0; i < labels.length; i++) {
-      var j = labels[i] - 1;
-      if (j < 0 || !weights[j] || view.lum[i] < 16) continue;
-      // The mouth region is clickable, but is not a segmented tongue.
-      if (j === 2) continue;
-      var q = at(i), x = Math.round(q[0]), y = Math.round(q[1]);
-      if (x < 0 || y < 0 || x >= w || y >= h) continue;
-      var gap = q[2] - view.zbuf[y * w + x];
-      if (gap >= 0.07) continue;
-      var alpha = Math.min(1, (0.07 - gap) / 0.04) * (view.fade ? view.fade[i] : 1);
-      ctx.fillStyle = rgba(colorOf(j), alpha * (0.25 + 0.75 * weights[j]) * (0.55 + 0.45 * Math.min(1, view.lum[i] / 110)));
-      ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 2 * Math.PI); ctx.fill();
-    }
-  }
-  // the front-most labelled point near the pointer
   function pickPart(e) {
     if (view.data === mouth) return -1;
     var box = mouse.getBoundingClientRect(), mx = (e.clientX - box.left) * dpr, my = (e.clientY - box.top) * dpr;
@@ -195,7 +168,7 @@
   function drawRates() {
     if (!fit(rates)) return;
     var ctx = rates.getContext('2d'), w = rates.width, h = rates.height, pad = 10 * dpr, line = 15 * dpr;
-    var shown = neuron >= 0 ? Math.max(0, data.group[neuron] >= 0 ? data.group[neuron] : best(neuron)) : part;
+    var shown = part;
     var color = colorOf(shown), x = pad, W = w - 2 * pad;
     ctx.clearRect(0, 0, w, h);
     ctx.font = '600 ' + 10.5 * dpr + 'px Inter, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
@@ -207,7 +180,13 @@
     if (neuron >= 0) {
       ctx.fillText('Recorded', x, y - 6 * dpr);
       var shift = ctx.measureText('Recorded').width + 12 * dpr;
-      ctx.fillStyle = rgba(color, 1); ctx.fillText('Predicted from movement', x + shift, y - 6 * dpr);
+      var prediction = 'Predicted from 3D movement';
+      if (shift + ctx.measureText(prediction).width > W) {
+        shift = 0;
+        low.y += line; low.h -= line;
+      }
+      ctx.fillStyle = rgba(color, 1);
+      ctx.fillText(prediction, x + shift, low.y - 6 * dpr, W - shift);
       trace(ctx, data.recorded, neuron, low, 'rgba(236,236,241,.85)', 1.3);
       trace(ctx, data.predicted, neuron, low, rgba(color, 1), 2);
     } else {
@@ -229,42 +208,44 @@
       });
     }
     ctx.fillStyle = '#9297a5'; ctx.font = 10 * dpr + 'px Inter, sans-serif';
-    ctx.fillText(neuron >= 0 ? 'Peak ' + Math.round(data.peak_hz[neuron]) + ' Hz' : '4 one-second trials', x, h - 7 * dpr);
+    ctx.fillText('4 one-second trials', x, h - 7 * dpr);
     ctx.textAlign = 'right'; ctx.fillText(clock.toFixed(1) + ' s', w - pad, h - 7 * dpr);
     ctx.fillStyle = '#fff';
     [top, low].forEach(function (box) { ctx.fillRect(binX(box, clock / data.bin) - 0.75 * dpr, box.y, 1.5 * dpr, box.h); });
   }
   var partCount = root.querySelectorAll('[data-part]').length;
-  function best(n) { return data.tuning[n].indexOf(Math.max.apply(null, data.tuning[n])); }
+  function neuronPart(n) {
+    var group = data.group[n];
+    if (group >= 0 && group < partCount) return group;
+    var scores = data.tuning[n].slice(0, group === BOTH ? 2 : partCount);
+    return scores.indexOf(Math.max.apply(null, scores));
+  }
 
-  /* ---------- state ---------- */
   function select(j, n) {
-    var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
-    var paw = isPaw(j) && n == null;
-    var next = paw ? pawClip : close ? mouth : clip;
-    view.pivot = paw ? [0.02, -0.43, -0.1] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
-    view.zoom = paw ? 5.8 : close ? mouth.meta.zoom : 3.6;
+    var paw = isPaw(j), next = paw ? pawClip : mouth;
+    view.pivot = paw ? [0.02, -0.43, -0.1] : [-0.5, -0.18, 0];
+    view.zoom = paw ? 5.8 : mouth.meta.zoom;
     view.pointScale = paw ? view.zoom / 2.55 : 1;
     view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j).map(function (c) { return Math.round(0.75 * c + 0.25 * 255); }));
-    view.yaw = close ? 0.19 : 0;
-    view.pitch = paw ? -0.12 : close ? -0.08 : -0.24;
+    view.yaw = paw ? 0 : 0.19;
+    view.pitch = paw ? -0.12 : -0.08;
     if (view.data !== next || (!paw && view.fade)) {
       view.fade = null;
       view.setSession(next, view.frameIdx);
     }
     part = j; neuron = n == null ? -1 : n;
     root.querySelectorAll('[data-part]').forEach(function (b) {
-      b.setAttribute('aria-pressed', neuron < 0 && +b.dataset.part === part);
+      b.setAttribute('aria-pressed', +b.dataset.part === part);
     });
-    $('about').textContent = close ? 'left camera' : neuron < 0 ? '' : 'colored by tuning';
-    $('which').textContent = neuron < 0 ? 'recorded' : 'one neuron';
+    $('about').textContent = paw ? '' : 'left camera';
+    $('which').textContent = neuron < 0 ? 'recorded' : '';
     draw();
   }
   function touch() { touched = true; }
   function draw() {
     if (!data) return;
     var t = clock / SEG, frame = Math.floor(t);
-    if (isPaw(part) && neuron < 0) {
+    if (isPaw(part)) {
       // Never interpolate between separate recording trials.
       var next = frame + 1;
       if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
@@ -297,7 +278,7 @@
     });
     bindClick(pca, function (e) {
       var n = pickNeuron(e);
-      if (n >= 0) select(best(n), n); else if (neuron >= 0) select(part < partCount ? part : 1);
+      if (n >= 0) select(neuronPart(n), n); else if (neuron >= 0) select(part);
     }, function (e) { hoverNeuron = pickNeuron(e); pca.style.cursor = hoverNeuron >= 0 ? 'pointer' : 'default'; });
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.addEventListener('click', function () { touch(); select(+b.dataset.part); });
@@ -326,27 +307,6 @@
   }
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
-
-  // Store the matched samples in existing paw slots, leaving all other
-  // points and the shared encoding session untouched.
-  function trackedFrames(source, tracks) {
-    var counts = [480, 360], slots = [[], []];
-    labels.forEach(function (label, i) {
-      if (isPaw(label - 1)) slots[label - 1].push(i);
-    });
-    var pawIds = slots[0].slice(0, counts[0]).concat(slots[1].slice(0, counts[1]));
-    if (tracks.length !== 4 * pawIds.length * source.frames.length) throw new Error('Mismatched paw clip');
-    return source.frames.map(function (frame, k) {
-      var xyz = frame.xyz.slice(), lum = frame.lum.slice();
-      slots.forEach(function (ids) { ids.forEach(function (i) { lum[i] = 0; }); });
-      pawIds.forEach(function (i, j) {
-        var offset = 4 * (k * pawIds.length + j);
-        xyz.set(tracks.subarray(offset, offset + 3), 3*i);
-        lum[i] = tracks[offset + 3];
-      });
-      return Object.assign({}, frame, { xyz: xyz, lum: lum });
-    });
-  }
 
   // Filter jitter only where the same sample stays on a nearby surface.
   // Keep the recorded motion at occlusions, fast movements and trial cuts.
@@ -395,8 +355,7 @@
   }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=9').then(Cloud.loadSession),
-      fetch('static/data/paw_tracks.bin?v=1').then(function (r) { return r.arrayBuffer(); })]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=9').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1]; mouth = res[2];
       if (mouth.frames.length !== clip.frames.length || mouth.frames.some(function (f, i) {
         var ref = clip.frames[i].info;
@@ -407,8 +366,6 @@
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       // The front camera uses the original samples across the paw/forelimb boundary.
       pawClip = Object.assign({}, clip, { frames: smoothBody(clip) });
-      // Keep the neuron viewer's point sizing local to this panel.
-      clip = Object.assign({}, clip, { frames: trackedFrames(clip, new Int16Array(res[3])), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
@@ -420,10 +377,10 @@
       view.render = function () {
         render.call(view);
         if (view.zbuf && mouse.width) {
-          if (view.data === mouth) paintFace(); else if (!view.pointTint) paintParts();
+          if (view.data === mouth) paintFace();
         }
       };
-      view.setSession(clip, 0);
+      view.setSession(pawClip, 0);
 
       $('status').hidden = true;
       bind(); select(1); kick();
