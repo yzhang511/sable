@@ -121,10 +121,10 @@
       if (lit) {
         // glow with the neuron's firing rate at this moment
         var v = sample(data.recorded, i);
-        ctx.fillStyle = rgba(groupColor(g), 0.39 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
-        ctx.beginPath(); ctx.fillStyle = rgba(groupColor(g), (both ? 0.62 : 0.78) + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
+        ctx.fillStyle = rgba(groupColor(g), 0.35 * v); ctx.arc(q[0], q[1], size * (0.8 + 1.1 * v), 0, 7); ctx.fill();
+        ctx.beginPath(); ctx.fillStyle = rgba(groupColor(g), (both ? 0.52 : 0.70) + 0.45 * v); ctx.arc(q[0], q[1], size * (0.6 + 0.4 * v), 0, 7);
       } else {
-        ctx.fillStyle = rgba(groupColor(g), 0.68); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
+        ctx.fillStyle = rgba(groupColor(g), 0.55); ctx.arc(q[0], q[1], size * 0.55, 0, 7);
       }
       ctx.fill();
       if (i === neuron || i === hoverNeuron) {
