@@ -164,7 +164,7 @@ section { padding-top: clamp(64px, 8vw, 112px); scroll-margin-top: 12px; }
 .lab .loop-row + .enc-grid { margin-top: clamp(20px, 2.4vw, 28px); }
 .lab { border: 1px solid var(--line); border-radius: 16px; background: var(--card); overflow: hidden; }
 .tabs { display: flex; gap: 4px; padding: 6px; background: #f2f7ff; border-bottom: 1px solid var(--line); overflow-x: auto; }
-.tabs button { border: 0; background: transparent; color: #000; font-weight: 600; font-size: 0.92rem; padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
+.tabs button { border: 0; background: transparent; color: #000; font-weight: 400; font-size: 0.92rem; padding: 8px 14px; border-radius: 10px; cursor: pointer; white-space: nowrap; }
 @media (max-width: 760px) {
   .tabs button { flex: 1; white-space: normal; text-wrap: balance; padding: 8px 6px; font-size: .84rem; }
 }
