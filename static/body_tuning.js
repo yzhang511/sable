@@ -92,7 +92,7 @@
   }
   function paintParts() {
     var ctx = view.ctx, at = projector(), weights = partWeights();
-    var r = 1.05 * dpr, w = mouse.width, h = mouse.height;
+    var r = (view.fade ? 1.55 : 1.05) * dpr, w = mouse.width, h = mouse.height;
     for (var i = 0; i < labels.length; i++) {
       var j = labels[i] - 1;
       if (j < 0 || !weights[j] || view.lum[i] < 16) continue;
@@ -229,10 +229,10 @@
     var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var next = close ? mouth : clip;
     var paw = isPaw(j) && n == null;
-    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, -0.07] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
+    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, -0.07] : close ? [-0.25, -0.18, 0] : [0.02, -0.1, -0.05];
     view.zoom = paw ? 10 : close ? mouth.meta.zoom : 3.6;
     view.pointScale = paw ? 1.8 : 1;
-    view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? 0.19 : 0;
+    view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? -0.09 : 0;
     view.pitch = paw ? -0.15 : close ? -0.08 : -0.24;
     if (view.data !== next || (!paw && view.fade)) {
       view.fade = null;
@@ -314,6 +314,49 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
+  // Work on private copies so the shared Encoding clip stays unchanged.
+  function stabilizePaws(source) {
+    var paws = [[], []];
+    labels.forEach(function (label, i) {
+      if (label === 1 || label === 2) paws[label - 1].push(i);
+    });
+    var frames = source.frames.map(function (f) {
+      return Object.assign({}, f, { xyz: f.xyz.slice(), lum: f.lum.slice() });
+    });
+    frames.forEach(function (frame, k) {
+      var prev = source.frames[k-1], next = source.frames[k+1];
+      if (!prev || prev.info.trial !== frame.info.trial) prev = null;
+      if (!next || next.info.trial !== frame.info.trial) next = null;
+      paws.forEach(function (ids) {
+        var missing = !ids.some(function (i) { return frame.lum[i] >= 16; });
+        ids.forEach(function (i) {
+          var j = 3*i;
+          if (missing && prev) {
+            // The last right-paw sample drops out in two trials.
+            frame.lum[i] = frames[k-1].lum[i];
+            frame.xyz.set(frames[k-1].xyz.subarray(j, j+3), j);
+            return;
+          }
+          if (!prev || !next || prev.lum[i] < 16 || next.lum[i] < 16) return;
+          // Only bridge a one-frame hole or smooth a small local fluctuation.
+          var visible = frame.lum[i] >= 16;
+          for (var axis = j; axis < j+3; axis++) {
+            var mid = (prev.xyz[axis] + next.xyz[axis]) / 2;
+            if (Math.abs(prev.xyz[axis] - next.xyz[axis]) * source.meta.scale > .09 ||
+                (visible && Math.abs(mid - frame.xyz[axis]) * source.meta.scale > .06)) return;
+          }
+          for (var a = j; a < j+3; a++) {
+            var mean = (prev.xyz[a] + next.xyz[a]) / 2;
+            frame.xyz[a] = Math.round(visible ? (frame.xyz[a] + mean) / 2 : mean);
+          }
+          var light = (prev.lum[i] + next.lum[i]) / 2;
+          frame.lum[i] = Math.round(visible ? (frame.lum[i] + light) / 2 : light);
+        });
+      });
+    });
+    return frames;
+  }
+
   function start() {
     Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=6').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1]; mouth = res[2];
@@ -325,7 +368,7 @@
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       // Keep the neuron viewer's point sizing local to this panel.
-      clip = Object.assign({}, clip, { meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
+      clip = Object.assign({}, clip, { frames: stabilizePaws(clip), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
