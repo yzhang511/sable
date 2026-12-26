@@ -198,7 +198,7 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 .bt-grid { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .bt-grid .loop-panel { display: flex; flex-direction: column; }
 .bt-grid .loop-stage { flex: 1; height: auto; min-height: 230px; }
-#body-tuning .bt-grid .loop-stage { flex: none; height: clamp(230px, 21vw, 285px); }
+#body-tuning .bt-grid .loop-stage { flex: none; min-height: 0; height: clamp(166px, 15vw, 200px); }
 @media (max-width: 760px) {
   .bt-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .bt-grid .loop-panel:last-child { grid-column: 1 / -1; }
@@ -309,7 +309,7 @@ footer .footer-title { font-weight: 700; color: var(--fg); font-size: 1rem; }
 footer b { color: var(--fg); }
 
 #enc-bars { position: relative; padding-left: 14px; }
-#enc-bars .vb-plot { margin-top: 28px; margin-bottom: 66px; }
+#enc-bars .vb-plot { height: clamp(126px, 11vw, 150px); margin-top: 21px; margin-bottom: 58px; }
 .vb-axis { position: absolute; left: -9px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column-reverse; align-items: center; gap: 2px; font-size: 0.75rem; color: var(--muted); }
 .vb-axis-text { writing-mode: vertical-rl; transform: rotate(180deg); }
 

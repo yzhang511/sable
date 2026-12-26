@@ -99,8 +99,11 @@
       // The mouth region is clickable, but is not a segmented tongue.
       if (j === 2) continue;
       var q = at(i), x = Math.round(q[0]), y = Math.round(q[1]);
-      if (x < 0 || y < 0 || x >= w || y >= h || q[2] > view.zbuf[y * w + x] + 0.05) continue;
-      ctx.fillStyle = rgba(colorOf(j), (0.25 + 0.75 * weights[j]) * (0.55 + 0.45 * Math.min(1, view.lum[i] / 110)));
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      var gap = q[2] - view.zbuf[y * w + x];
+      if (gap >= 0.07) continue;
+      var alpha = Math.min(1, (0.07 - gap) / 0.04) * (view.fade ? view.fade[i] : 1);
+      ctx.fillStyle = rgba(colorOf(j), alpha * (0.25 + 0.75 * weights[j]) * (0.55 + 0.45 * Math.min(1, view.lum[i] / 110)));
       ctx.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r);
     }
   }
@@ -228,10 +231,13 @@
     var paw = isPaw(j) && n == null;
     view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, -0.07] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
     view.zoom = paw ? 10 : close ? mouth.meta.zoom : 3.6;
-    view.pointScale = paw ? 10 / 3.5 : 1;
+    view.pointScale = paw ? 1.8 : 1;
     view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? 0.19 : 0;
     view.pitch = paw ? -0.15 : close ? -0.08 : -0.24;
-    if (view.data !== next) view.setSession(next, view.frameIdx);
+    if (view.data !== next || (!paw && view.fade)) {
+      view.fade = null;
+      view.setSession(next, view.frameIdx);
+    }
     part = j; neuron = n == null ? -1 : n;
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.setAttribute('aria-pressed', neuron < 0 && +b.dataset.part === part);
@@ -246,7 +252,15 @@
   function touch() { touched = true; }
   function draw() {
     if (!data) return;
-    view.setFrame(Math.floor(clock / SEG + 1e-9) % clip.frames.length, false);
+    var t = clock / SEG, frame = Math.floor(t);
+    if (isPaw(part) && neuron < 0) {
+      // Never interpolate between separate recording trials.
+      var next = frame + 1;
+      if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
+      view.setBlend(frame, next, t - frame);
+    } else {
+      view.setFrame(frame, false);
+    }
     view.render(); view.dirty = false;
     drawPca(); drawRates();
   }
