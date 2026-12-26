@@ -329,10 +329,12 @@
         if (decodedMouth) gray = Math.max(35, Math.min(244, 52 + 1.65 * l + 38 * z2));
         else if (mouth) gray = Math.min(238, 22 + 1.55 * l);
         if (this.fade) gray *= this.fade[i];
+        var tinted = this.pointTint && this.pointTint.labels[i] === this.pointTint.label;
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
         var surface = (mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
         if (decodedMouth) radius = Math.max(.92 * dpr, Math.min(w, h) / 132) * (5.4 / d);
         else if (mouth) radius = Math.max(1.05 * dpr, Math.min(w, h) / 121);
+        else if (tinted) radius = dpr * this.pointScale;
         else if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
@@ -355,7 +357,7 @@
             if (intensity > (pix[index] & 255) ||
                 (faceLayer && d < zbuf[index]-0.045 && coverage > 0.52)) {
               // Keep coverage independent of hue until the shading pass.
-              pix[index] = intensity | (rig ? 256 : wheel ? 512 : face > 0.45 ? 1024 : 0);
+              pix[index] = intensity | (tinted ? 2048 : 0) | (rig ? 256 : wheel ? 512 : face > 0.45 ? 1024 : 0);
               zbuf[index] = d;
             }
           }
@@ -377,14 +379,20 @@
   };
 
   // Packed canvas colors indexed by object and shaded intensity.
-  var pointColors = [ [255, 255, 255], [241, 245, 248], [248, 248, 248] ].map(function (rgb) {
+  function pointPalette(rgb) {
     var colors = new Uint32Array(256);
     for (var i = 0; i < colors.length; i++) {
       colors[i] = (255 << 24) | (Math.round(rgb[2] * i / 255) << 16) |
         (Math.round(rgb[1] * i / 255) << 8) | Math.round(rgb[0] * i / 255);
     }
     return colors;
-  });
+  }
+  var pointColors = [[255, 255, 255], [241, 245, 248], [248, 248, 248]].map(pointPalette);
+
+  // Tint only the winning sample, retaining its recorded brightness and depth shading.
+  View.prototype.setPointTint = function (labels, label, rgb) {
+    this.pointTint = labels ? {labels: labels, label: label, palette: pointPalette(rgb)} : null;
+  };
 
   // Attenuate points behind a closer surface without hiding isolated limbs.
   View.prototype._shadePoints = function (w, h, dpr) {
@@ -410,7 +418,8 @@
       var sample = pix[i];
       if (!sample) continue;
       var shaded = sample >>> 16;
-      pix[i] = pointColors[(sample >>> 8) & 3][shaded ? shaded - 1 : sample & 255];
+      var palette = sample & 2048 ? this.pointTint.palette : pointColors[(sample >>> 8) & 3];
+      pix[i] = palette[shaded ? shaded - 1 : sample & 255];
     }
   };
 
