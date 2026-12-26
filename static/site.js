@@ -64,7 +64,7 @@
       plot.appendChild(col);
       var bar = col.querySelector('.vb-bar');
       requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.height = pct(r.v) + '%'; }); });
-      if (!o.noTooltip) bindTip(bar, '<b>' + r.name + '</b>' + (r.note ? '<span class="tip-sub">' + r.note + '</span>' : '') + '<span class="tip-val">' + o.fmt(r.v) + o.unit + '</span>');
+      if (!o.noTooltip) bindTip(bar, '<span class="benchmark-annotation">' + r.note + '</span>');
     });
     el.appendChild(plot);
     if (o.axis) el.insertAdjacentHTML('afterbegin', '<span class="vb-axis">' + o.axis + '</span>');

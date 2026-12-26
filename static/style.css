@@ -314,3 +314,5 @@ footer b { color: var(--fg); }
 .chart-card .enc-benchmark-title { margin-bottom: 3px; font-size: clamp(0.75rem, 1.15vw, 0.95rem); white-space: nowrap; }
 
 #tip { background: #fff; }
+
+#tip:has(.benchmark-annotation) { max-width: 165px; padding: 8px 10px; line-height: 1.4; }
