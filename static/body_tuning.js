@@ -25,7 +25,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth;
+  var data, view, labels, ranks = [], clip, mouth, pawIds;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -92,7 +92,7 @@
   }
   function paintParts() {
     var ctx = view.ctx, at = projector(), weights = partWeights();
-    var r = (view.fade ? 1.55 : 1.05) * dpr, w = mouse.width, h = mouse.height;
+    var r = (view.fade ? 2.1 : 1.05) * dpr, w = mouse.width, h = mouse.height;
     for (var i = 0; i < labels.length; i++) {
       var j = labels[i] - 1;
       if (j < 0 || !weights[j] || view.lum[i] < 16) continue;
@@ -104,7 +104,7 @@
       if (gap >= 0.07) continue;
       var alpha = Math.min(1, (0.07 - gap) / 0.04) * (view.fade ? view.fade[i] : 1);
       ctx.fillStyle = rgba(colorOf(j), alpha * (0.25 + 0.75 * weights[j]) * (0.55 + 0.45 * Math.min(1, view.lum[i] / 110)));
-      ctx.fillRect(q[0] - r, q[1] - r, 2 * r, 2 * r);
+      ctx.beginPath(); ctx.arc(q[0], q[1], r, 0, 2 * Math.PI); ctx.fill();
     }
   }
   // the front-most labelled point near the pointer
@@ -229,7 +229,7 @@
     var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var next = close ? mouth : clip;
     var paw = isPaw(j) && n == null;
-    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, -0.07] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
+    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, j === 0 ? -0.07 : -0.12] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
     view.zoom = paw ? 10 : close ? mouth.meta.zoom : 3.6;
     view.pointScale = paw ? 1.8 : 1;
     view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? 0.19 : 0;
@@ -258,6 +258,7 @@
       var next = frame + 1;
       if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
       view.setBlend(frame, next, t - frame);
+      interpolatePaws(frame, next, t - frame);
     } else {
       view.setFrame(frame, false);
     }
@@ -314,51 +315,51 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
-  // Work on private copies so the shared Encoding clip stays unchanged.
-  function stabilizePaws(source) {
-    var paws = [[], []];
+  // Store the matched samples in existing paw slots, leaving all other
+  // points and the shared encoding session untouched.
+  function trackedFrames(source, tracks) {
+    var counts = [480, 360], slots = [[], []];
     labels.forEach(function (label, i) {
-      if (label === 1 || label === 2) paws[label - 1].push(i);
+      if (isPaw(label - 1)) slots[label - 1].push(i);
     });
-    var frames = source.frames.map(function (f) {
-      return Object.assign({}, f, { xyz: f.xyz.slice(), lum: f.lum.slice() });
-    });
-    frames.forEach(function (frame, k) {
-      var prev = source.frames[k-1], next = source.frames[k+1];
-      if (!prev || prev.info.trial !== frame.info.trial) prev = null;
-      if (!next || next.info.trial !== frame.info.trial) next = null;
-      paws.forEach(function (ids) {
-        var missing = !ids.some(function (i) { return frame.lum[i] >= 16; });
-        ids.forEach(function (i) {
-          var j = 3*i;
-          if (missing && prev) {
-            // The last right-paw sample drops out in two trials.
-            frame.lum[i] = frames[k-1].lum[i];
-            frame.xyz.set(frames[k-1].xyz.subarray(j, j+3), j);
-            return;
-          }
-          if (!prev || !next || prev.lum[i] < 16 || next.lum[i] < 16) return;
-          // Only bridge a one-frame hole or smooth a small local fluctuation.
-          var visible = frame.lum[i] >= 16;
-          for (var axis = j; axis < j+3; axis++) {
-            var mid = (prev.xyz[axis] + next.xyz[axis]) / 2;
-            if (Math.abs(prev.xyz[axis] - next.xyz[axis]) * source.meta.scale > .09 ||
-                (visible && Math.abs(mid - frame.xyz[axis]) * source.meta.scale > .06)) return;
-          }
-          for (var a = j; a < j+3; a++) {
-            var mean = (prev.xyz[a] + next.xyz[a]) / 2;
-            frame.xyz[a] = Math.round(visible ? (frame.xyz[a] + mean) / 2 : mean);
-          }
-          var light = (prev.lum[i] + next.lum[i]) / 2;
-          frame.lum[i] = Math.round(visible ? (frame.lum[i] + light) / 2 : light);
-        });
+    pawIds = slots[0].slice(0, counts[0]).concat(slots[1].slice(0, counts[1]));
+    if (tracks.length !== 4 * pawIds.length * source.frames.length) throw new Error('Mismatched paw clip');
+    return source.frames.map(function (frame, k) {
+      var xyz = frame.xyz.slice(), lum = frame.lum.slice();
+      slots.forEach(function (ids) { ids.forEach(function (i) { lum[i] = 0; }); });
+      pawIds.forEach(function (i, j) {
+        var offset = 4 * (k * pawIds.length + j);
+        xyz.set(tracks.subarray(offset, offset + 3), 3*i);
+        lum[i] = tracks[offset + 3];
       });
+      return Object.assign({}, frame, { xyz: xyz, lum: lum });
     });
-    return frames;
+  }
+
+  // Monotone cubic interpolation eases changes in velocity without overshoot.
+  function tangent(a, b) { return a*b > 0 ? 2*a*b/(a+b) : 0; }
+  function interpolatePaws(k, next, t) {
+    var frames = clip.frames, a = frames[k], b = frames[next];
+    var prev = frames[k-1], after = frames[next+1];
+    if (!prev || prev.info.trial !== a.info.trial) prev = a;
+    if (!after || after.info.trial !== b.info.trial) after = b;
+    var u = 1-t, blend = t*t*(3-2*t);
+    for (var i = 0; i < pawIds.length; i++) {
+      var id = pawIds[i];
+      view.fade[id] = 1;
+      view.lum[id] = Math.round(a.lum[id]*u + b.lum[id]*t);
+      for (var j = 3*id; j < 3*id+3; j++) {
+        var delta = b.xyz[j] - a.xyz[j];
+        var start = tangent(a.xyz[j]-prev.xyz[j], delta);
+        var end = tangent(delta, after.xyz[j]-b.xyz[j]);
+        view.cur[j] = (a.xyz[j] + blend*delta + t*u*(u*start-t*end))*clip.meta.scale;
+      }
+    }
   }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=9').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=9').then(Cloud.loadSession),
+      fetch('static/data/paw_tracks.bin?v=1').then(function (r) { return r.arrayBuffer(); })]).then(function (res) {
       data = res[0]; clip = res[1]; mouth = res[2];
       if (mouth.frames.length !== clip.frames.length || mouth.frames.some(function (f, i) {
         var ref = clip.frames[i].info;
@@ -368,7 +369,7 @@
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       // Keep the neuron viewer's point sizing local to this panel.
-      clip = Object.assign({}, clip, { frames: stabilizePaws(clip), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
+      clip = Object.assign({}, clip, { frames: trackedFrames(clip, new Int16Array(res[3])), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
