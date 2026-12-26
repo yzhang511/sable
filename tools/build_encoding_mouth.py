@@ -33,12 +33,14 @@ extensions = {
 rng = np.random.default_rng(47)
 y, x = np.mgrid[:size:1, :size:1].reshape(2, -1)
 # Subpixel sampling breaks up horizontal lines without changing frame alignment.
-offset = rng.uniform(-.25, .25, (len(x), 2))
+offset = rng.uniform(-.38, .38, (len(x), 2))
+# Use the same subset throughout playback to avoid shimmering.
+keep = rng.random(len(x)) < .65
 n = len(x)
 blob = bytearray(n)
 scale = 1 / 8192
 rows = []
-# One camera plane for all trials. Perspective cancels the per-point depth.
+# Register each trial to the same crop.
 uv = (np.column_stack((x, y)) + offset + .5 - size/2) / size
 u, v = np.meshgrid(np.arange(size)+left, np.arange(size)+top)
 tube = (v >= 123) & (u <= np.minimum(72, v - 56))
@@ -61,11 +63,19 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         weight = gaussian_filter(mask.astype(float), 2.0)
         depth = gaussian_filter(median_filter(depth, 7) * mask, 2.0) / np.maximum(weight, .001)
         # The viewer's camera is 5.4 units from its pivot.
-        d = depth[y, x] * (5.4 / .88)
-        d = np.clip(d, 1.5, 7.9)
+        # Register depth against the cheek, limiting silhouette outliers.
+        cheek = depth[12:28, 40:60]
+        reference = np.median(cheek[cheek > 0])
+        z = 1.35 * np.tanh(9 * (reference - depth[y, x]) / reference)
+        d = 5.4 - z
         coords = np.column_stack((uv[:, 0]*d, -uv[:, 1]*d, 5.4-d))
         lum = np.where(mask[y, x], np.maximum(16, light[y, x]*.70), 0).astype('u1')
-        coords[lum == 0] = 0
+        # Preserve thin strands and the lick tip at their native density.
+        fine = ((v[y,x] >= 98) & (u[y,x] < 55)) | ((v[y,x] >= 125) & (u[y,x] <= 81))
+        lum[~(keep | fine)] = 0
+        visible = lum > 0
+        lum[visible] = np.clip(lum[visible].astype(float) + 30*z[visible] + 14, 16, 150)
+        coords[~visible] = 0
         # Follow the snout edge and select only visible strands outside it.
         edge = np.argmax(mask[14:24], axis=1)
         nx = int(np.median(edge)) + 4
@@ -84,7 +94,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         blob.extend(np.rint(coords/scale).clip(-32767,32767).astype('<i2').tobytes())
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
-meta = dict(session='enc-mouth', version=4, file=str(out/'enc-mouth.bin'), n_points=n,
-            rig_start=n, wheel_start=n, scale=scale, zoom=1/1.05, frames=rows)
+meta = dict(session='enc-mouth', version=5, file=str(out/'enc-mouth.bin'), n_points=n,
+            rig_start=n, wheel_start=n, scale=scale, zoom=.91, frames=rows)
 (out/'enc-mouth.bin').write_bytes(blob)
 (out/'enc-mouth.json').write_text(json.dumps(meta))
