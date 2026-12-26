@@ -234,7 +234,7 @@
   function select(j, n) {
     var paw = isPaw(j), next = paw ? pawClip : mouth;
     view.pivot = paw ? (j ? [-.09, -.39, -.1] : [.1, -.31, -.1]) : [-0.5, -0.18, 0];
-    view.zoom = paw ? 6.1 : mouth.meta.zoom;
+    view.zoom = paw ? (j ? 6.1 : 5.6) : mouth.meta.zoom;
     view.pointScale = paw ? view.zoom / 3.05 : 1;
     view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j).map(function (c) { return Math.round(0.75 * c + 0.25 * 255); }));
     view.yaw = paw ? (j ? .72 : -.78) : 0.19;
@@ -386,6 +386,13 @@
       var xyz = new Int16Array(3*n), lum = new Uint8Array(n);
       xyz.set(frame.xyz.subarray(0, 3*body));
       xyz.set(frame.xyz.subarray(3*wheel), 3*start);
+      // Register the tread with the resting toes in this clip. The overview
+      // wheel sits at (.025, -.385, -.075) at its top front edge.
+      for (var r = 3*start; r < xyz.length; r += 3) {
+        xyz[r] -= Math.round(.12 / scale);
+        xyz[r+1] -= Math.round(.275 / scale);
+        xyz[r+2] += Math.round(.16 / scale);
+      }
       lum.set(frame.lum.subarray(0, body));
       lum.set(frame.lum.subarray(wheel), start);
       // The opposite camera also sees the lifted left paw below the chest.
@@ -438,6 +445,20 @@
       });
       frame.xyz = xyz;
       frame.lum = lum;
+    });
+    // If the right paw disappears or loses its connection to the chest, keep it
+    // from the preceding exposure, never carrying a pose across a cut.
+    frames.forEach(function (frame, k) {
+      var prev = frames[k-1];
+      if (!prev || prev.info.trial !== frame.info.trial ||
+          ids.some(function (i) {
+            return tint[i] === 2 && frame.lum[i] >= 16 && frame.xyz[3*i+1]*scale > -.32;
+          })) return;
+      for (var i = 0; i < start; i++) {
+        if (tint[i] !== 2) continue;
+        frame.lum[i] = prev.lum[i];
+        frame.xyz.set(prev.xyz.subarray(3*i, 3*i+3), 3*i);
+      }
     });
     labels = tint;
     return { frames: frames, n: n, viewId: viewId,
