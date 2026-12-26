@@ -617,7 +617,43 @@
     });
   }
 
-  function trackPaws(frames) {
+  // Penalize squared second differences while staying near the matched poses.
+  // Share each weight across a paw so its points respond together. Keep both
+  // endpoints fixed and leave low-acceleration intervals largely unchanged.
+  function dampAcceleration(trial, ids, scale) {
+    var n = trial.length, weight = new Float64Array(n);
+    for (var k = 1; k < n-1; k++) {
+      var sum = 0;
+      for (var m = 0; m < ids.length; m++) {
+        for (var j = 3*ids[m]; j < 3*ids[m]+3; j++) {
+          var change = trial[k-1].xyz[j] - 2*trial[k].xyz[j] + trial[k+1].xyz[j];
+          sum += change*change;
+        }
+      }
+      var rms2 = sum * scale * scale / ids.length;
+      weight[k] = 0.18 * rms2 / (rms2 + 0.04*0.04);
+    }
+    // Fixed-step descent on position error plus weighted acceleration.
+    var x = new Float64Array(n), gradient = new Float64Array(n);
+    ids.forEach(function (id) {
+      for (var j = 3*id; j < 3*id+3; j++) {
+        for (var k = 0; k < n; k++) x[k] = trial[k].xyz[j];
+        for (var pass = 0; pass < 6; pass++) {
+          for (var k = 0; k < n; k++) gradient[k] = x[k] - trial[k].xyz[j];
+          for (var k = 1; k < n-1; k++) {
+            var a = weight[k] * (x[k-1] - 2*x[k] + x[k+1]);
+            gradient[k-1] += a;
+            gradient[k] -= 2*a;
+            gradient[k+1] += a;
+          }
+          for (var k = 1; k < n-1; k++) x[k] -= 0.25 * gradient[k];
+        }
+        for (var k = 1; k < n-1; k++) trial[k].xyz[j] = Math.round(x[k]);
+      }
+    });
+  }
+
+  function trackPaws(frames, scale) {
     var slots = [[], []];
     labels.forEach(function (g,i) { if (g === 1 || g === 2) slots[g-1].push(i); });
     for (var start = 0; start < frames.length; start = end) {
@@ -650,6 +686,7 @@
           stabilizeRightPaw(trial, active);
           if (!samples[samples.length-1].length) easeMissingEnd(trial, active);
         }
+        if (count) dampAcceleration(trial, active, scale);
       });
     }
     return slots[0].concat(slots[1]);
@@ -689,7 +726,7 @@
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       var source = refinePaws(clip);
-      pawSlots = trackPaws(source.frames);
+      pawSlots = trackPaws(source.frames, source.meta.scale);
       pawClip = turnWheel(source);
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
