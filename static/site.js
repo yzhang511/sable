@@ -83,7 +83,7 @@
         note: row[0] + ' · ' + value + (psnr ? ' ± ' + row[2] + ' dB (SE)' : ' SSIM')};
     }), {min: psnr ? 20 : .84, max: psnr ? 23 : .91, step: psnr ? 1 : .02,
       fmt: function (v, tick) { return v.toFixed(tick ? (psnr ? 0 : 2) : 3); }});
-    $('dec-note').textContent = (psnr ? 'Peak signal-to-noise ratio (dB)' : 'Structural similarity') + ' · Higher is better';
+    $('dec-note').textContent = (psnr ? 'peak signal-to-noise ratio (db)' : 'structural similarity') + ' · higher is better';
   }
   all('#dec-metrics button').forEach(function (btn, i, buttons) {
     btn.onclick = function () {
