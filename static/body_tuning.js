@@ -25,7 +25,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, pawClip, mouth, pawIds;
+  var data, view, labels, ranks = [], clip, mouth, pawIds;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -228,9 +228,9 @@
   function select(j, n) {
     var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var paw = isPaw(j) && n == null;
-    var next = paw ? pawClip : close ? mouth : clip;
-    view.pivot = paw ? [0.02, -0.4, -0.1] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
-    view.zoom = paw ? 5.5 : close ? mouth.meta.zoom : 3.6;
+    var next = close ? mouth : clip;
+    view.pivot = paw ? [0.02, -0.43, -0.1] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
+    view.zoom = paw ? 5.8 : close ? mouth.meta.zoom : 3.6;
     view.pointScale = paw ? view.zoom / 3.5 : 1;
     view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j));
     view.yaw = close ? 0.19 : 0;
@@ -371,13 +371,6 @@
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       // Keep the neuron viewer's point sizing local to this panel.
       clip = Object.assign({}, clip, { frames: trackedFrames(clip, new Int16Array(res[3])), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
-      // Keep only the tracked paws and wheel in the front view.
-      pawClip = Object.assign({}, clip, { frames: clip.frames.map(function (frame) {
-        var lum = frame.lum.slice();
-        lum.fill(0, 0, clip.meta.wheel_start);
-        pawIds.forEach(function (i) { lum[i] = frame.lum[i]; });
-        return Object.assign({}, frame, { lum: lum });
-      }) });
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
