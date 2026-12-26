@@ -5,7 +5,7 @@
  * neuron's tuning and its recorded and predicted rates are drawn.
  *
  * Data: static/data/body_tuning.json, written by tools/build_body_tuning.py. The cloud uses
- * the same trials, exported separately by build_neuron_cloud.py.
+ * the Encoding animation’s session with additional lick samples.
  */
 (function () {
   'use strict';
@@ -81,7 +81,7 @@
       var j = labels[i] - 1;
       if (j < 0 || !weights[j] || view.lum[i] < 16) continue;
       // Keep the surrounding mouth clickable but highlight only visible licks.
-      if (j === 2 && (i < clip.meta.tongue_start || i >= clip.meta.tongue_start + 32)) continue;
+      if (j === 2 && (i < clip.meta.tongue_start || i >= clip.meta.tongue_start + clip.meta.tongue_count)) continue;
       var q = at(i), x = Math.round(q[0]), y = Math.round(q[1]);
       if (x < 0 || y < 0 || x >= w || y >= h || q[2] > view.zbuf[y * w + x] + 0.05) continue;
       ctx.fillStyle = rgba(colorOf(j), (0.25 + 0.75 * weights[j]) * (0.55 + 0.45 * Math.min(1, view.lum[i] / 110)));
@@ -223,7 +223,7 @@
   function draw() {
     if (!data) return;
     if (!spin.touched) spin.yaw = 0.6 + 0.5 * Math.sin(clockAll * 0.3);
-    if (!view.userTouched) { view.yaw = view.zoom > 4 ? -1.05 : 0.42 * Math.sin(clockAll * 0.4); }
+    if (!view.userTouched) { view.yaw = view.zoom > 4 ? -1.05 : 1.12 * Math.sin(clockAll * 0.4 - 0.8); }
     view.setFrame(Math.floor(clock / SEG + 1e-9) % clip.frames.length, false);
     view.render(); view.dirty = false;
     drawPca(); drawRates();
@@ -285,17 +285,43 @@
 
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
+  // Keep these extra samples local to the neuron panel. The encoding
+  // animation shares the original session and its typed arrays.
+  function addTongueSamples(samples) {
+    var count = Math.max.apply(null, Object.values(samples).map(function (row) { return row.length; }));
+    var meta = Object.assign({}, clip.meta, { session: 'neuron-mouse', tongue_start: 0, tongue_count: count, rig_start: clip.meta.rig_start + count,
+      wheel_start: clip.meta.wheel_start + count, n_points: clip.n + count });
+    var ids = new Uint8Array(meta.n_points);
+    ids.set(clip.viewId, count);
+    var parts = new Uint8Array(labels.length + count);
+    parts.fill(1 + data.parts.indexOf('tongue'), 0, count);
+    parts.set(labels, count);
+    labels = parts;
+    var frames = clip.frames.map(function (frame, k) {
+      var xyz = new Int16Array(meta.n_points * 3), lum = new Uint8Array(meta.n_points);
+      xyz.set(frame.xyz, 3 * count);
+      lum.set(frame.lum, count);
+      (samples[k] || []).forEach(function (point, i) {
+        for (var j = 0; j < 3; j++) xyz[3*i+j] = Math.round(point[j] / meta.scale);
+        lum[i] = point[3];
+      });
+      return Object.assign({}, frame, { xyz: xyz, lum: lum });
+    });
+    clip = { meta: meta, n: meta.n_points, viewId: ids, frames: frames };
+  }
+
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/neuron_mouse.json?v=2').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/neuron_licks.json?v=1')]).then(function (res) {
       data = res[0]; clip = res[1];
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
-      labels = b64(clip.meta.cloud_labels);
+      labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
+      addTongueSamples(res[2]);
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
       });
-      view = new Cloud.View(mouse, { yaw: 0, pitch: -0.12, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
+      view = new Cloud.View(mouse, { yaw: 0, pitch: -0.24, pivot: [0.02, -0.1, -0.05], zoom: 3.6, discrete: true });
       mouse.style.touchAction = pca.style.touchAction = 'pan-y';
       var render = view.render;
       view.render = function () { render.call(view); if (view.zbuf && mouse.width) { paintParts(); } };
