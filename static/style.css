@@ -325,7 +325,6 @@ footer b { color: var(--fg); }
 #dec-bars .vb-plot { margin-bottom: 46px; }
 #dec-bars .vb-bar b, #dec-bars .vb-name { font-size: clamp(.68rem, 1vw, .81rem); }
 #dec-video { object-fit: contain; }
-#dec-model { cursor: grab; touch-action: none; }
 #dec-trace { background: var(--bg); display: flex; flex-direction: column; justify-content: space-evenly; text-align: center; font-size: .75rem; }
 #dec-trace span:first-child { color: var(--accent); margin-right: 6px; }
 #dec-trace span:last-child { color: var(--sable-2); }

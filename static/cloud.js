@@ -258,9 +258,10 @@
     var f = Math.min(w, h) * 1.05 * this.zoom;
     var ox = w / 2, oy = h / 2, pivot = this.pivot;
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
-    var byCam = this.colorMode === 'camera';
     // Leave visible gaps between samples in the left-camera mouth crop.
     var mouth = this.data.meta.session === 'dec-mouth' || this.data.meta.session === 'enc-mouth';
+    var body = this.data.meta.session === 'dec-body';
+    var byCam = this.colorMode === 'camera';
     // little-endian RGBA packed as ABGR
     var lut0 = new Uint32Array(256), lut1 = new Uint32Array(256);
     for (var v = 0; v < 256; v++) {
@@ -325,12 +326,14 @@
         if (wheel) gray = Math.min(94, 16 + 0.94 * l + 6 * z2);
         // Distribute each dot over the pixels it actually covers. A moving
         // point then slides between pixels instead of snapping to the grid.
+        if (body) gray = Math.min(250, 2.15 * l);
+        if (mouth) gray = Math.min(238, 22 + 1.55 * l);
         if (this.fade) gray *= this.fade[i];
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
-        var surface = (mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
+        var surface = (mouth || body || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
         if (mouth) radius = Math.max(1.05 * dpr, Math.min(w, h) / 121);
+        else if (body) radius = Math.max(.72 * dpr, Math.min(w, h) / 237);
         else if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
-        if (mouth) gray = Math.min(238, 22 + 1.55 * l);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
           var wy = Math.min(1, radius + 0.5 - Math.abs(ry + 0.5 - py));
@@ -347,7 +350,7 @@
             var intensity = Math.round(gray * coverage);
             // Within the face, keep opaque foreground samples in front of
             // distant ones. Adjacent samples on one surface share coverage.
-            var faceLayer = face > 0.45 && (pix[index] & 1024);
+            var faceLayer = !body && face > 0.45 && (pix[index] & 1024);
             if (faceLayer && d > zbuf[index]+0.045) continue;
             if (intensity > (pix[index] & 255) ||
                 (faceLayer && d < zbuf[index]-0.045 && coverage > 0.52)) {

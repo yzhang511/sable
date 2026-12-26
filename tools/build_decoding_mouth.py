@@ -1,21 +1,45 @@
-"""Export the spike decoder's left-camera mouth points before the static head rebuild.
+"""Export the spike decoder's left-camera mouth or body points before the static head rebuild.
 
 Run from the site root with the directory of build_teaser_trials.py trial archives.
+Pass --body to export the full mouse instead of the mouth.
 """
 import json
-import sys
+import argparse
 from pathlib import Path
 
 import numpy as np
+from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter, median_filter
 
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('archives', type=Path)
+parser.add_argument('--body', action='store_true')
+args = parser.parse_args()
+region, name, step = ('Body', 'dec-body', 2) if args.body else ('Tongue', 'dec-mouth', 2)
 out = Path('static/data')
 source = json.loads((out / 'teaser_spikes.json').read_text())
-left, top, size = json.loads((out / 'dec-motion.json').read_text())['Tongue']['box']
+left, top, size = json.loads((out / 'dec-motion.json').read_text())[region]['box']
 # A fixed jittered grid avoids aliasing and flicker when the frame changes.
 rng = np.random.default_rng(47)
-y, x = np.mgrid[:size:2, :size:2].reshape(2, -1)
-y, x = np.array([y, x]) + rng.integers(2, size=(2, len(x)))
+y, x = np.mgrid[:size:step, :size:step].reshape(2, -1)
+y, x = np.array([y, x]) + rng.integers(step, size=(2, len(x)))
+y, x = np.minimum([y, x], size - 1)
+if args.body:
+    # Exclude the support and head plate, retaining the muzzle, spout and wheel.
+    area = Image.new('L', (size, size))
+    ImageDraw.Draw(area).polygon([(0, 0), (164, 0), (164, 20), (205, 32),
+                                 (210, 58), (256, 62), (254, 146), (295, 320),
+                                 (42, 320), (42, 225), (0, 225)], fill=1)
+    # Keep fine samples around the eye and sparser ones on the wheel.
+    keep = np.asarray(area)[y, x].astype(bool) & ((y < 226) | (rng.random(len(y)) < .35))
+    y, x = y[keep], x[keep]
+    # Taper density gradually around the eye to avoid a rectangular seam.
+    candidates = np.ones((size, size), bool)
+    candidates[y, x] = False
+    ey, ex = np.nonzero(candidates)
+    distance = ((ex - 102) / 18) ** 2 + ((ey - 25) / 15) ** 2
+    extra = rng.random(len(ey)) < .88 * np.exp(-distance)
+    y, x = np.r_[y, ey[extra]], np.r_[x, ex[extra]]
 # Subpixel sampling breaks up horizontal lines without changing frame alignment.
 offset = rng.uniform(-.45, .45, (len(x), 2))
 n = len(x)
@@ -24,7 +48,7 @@ scale = 1 / 8192
 rows = []
 for trial in dict.fromkeys(f['trial'] for f in source['frames']):
     prefix = source['source_session'][:4]
-    with np.load(Path(sys.argv[1]) / f'spikes_{prefix}_t{trial}.npz') as archive:
+    with np.load(args.archives / f'spikes_{prefix}_t{trial}.npz') as archive:
         poses = archive['pose'][:, 0]
         points = archive['xyz'].reshape(-1, 2, 320, 320, 3)[:, 0]
         images = archive['images'][:, 0]
@@ -38,7 +62,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         depth = camera[crop][..., 2]
         light = image[crop].astype(float)
         # Reject isolated depth spikes, excluding dark background from smoothing.
-        mask = light > 78
+        mask = light > (28 if args.body else 78)
         weight = gaussian_filter(mask.astype(float), 2.0)
         depth = gaussian_filter(median_filter(depth, 7) * mask, 2.0) / np.maximum(weight, .001)
         # The viewer's camera is 5.4 units from its pivot.
@@ -46,7 +70,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         uv = rays[crop][y, x, :2] - center[:2]
         uv += offset * (rays[0, 1, 0] - rays[0, 0, 0])
         coords = np.column_stack((uv[:, 0]*d, -uv[:, 1]*d, 5.4-d))
-        lum = np.where(mask[y, x], light[y, x]*.55, 0).astype('u1')
+        lum = np.where(mask[y, x], np.maximum(16, light[y, x]*.55), 0).astype('u1')
         coords[lum == 0] = 0
         blob.extend(bytes(-len(blob) % 2))
         rows.append(dict(trial=trial, bin=int(b), xyz_offset=len(blob), lum_offset=len(blob)+6*n))
@@ -54,7 +78,7 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]
 focal = 1 / (rays[0, 1, 0] - rays[0, 0, 0])
-meta = dict(session='dec-mouth', version=1, file=str(out/'dec-mouth.bin'), n_points=n,
+meta = dict(session=name, version=1, file=str(out/f'{name}.bin'), n_points=n,
             rig_start=n, wheel_start=n, scale=scale, zoom=round(float(focal)/(1.05*size), 4), frames=rows)
-(out/'dec-mouth.bin').write_bytes(blob)
-(out/'dec-mouth.json').write_text(json.dumps(meta))
+(out/f'{name}.bin').write_bytes(blob)
+(out/f'{name}.json').write_text(json.dumps(meta))

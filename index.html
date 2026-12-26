@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=12">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=54">
+  <link rel="stylesheet" href="static/style.css?v=55">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -149,13 +149,13 @@
           <div class="chart-card">
             <div class="bt-top"><h4>Recovering movement from neural activity</h4>
               <div class="bt-parts" id="dec-parts" role="group" aria-label="Focus area">
-                <button aria-pressed="true">Paws</button><button disabled aria-pressed="false">Tongue</button><button aria-pressed="false">Body</button>
+                <button aria-pressed="true">Paws</button><button disabled aria-pressed="false">Tongue</button><button disabled aria-pressed="false">Body</button>
               </div>
             </div>
             <div class="bt-grid">
               <div class="loop-panel"><div class="loop-head">Recorded video <small>Left</small></div>
                 <div class="loop-stage"><canvas id="dec-video" width="320" height="320" aria-label="Recorded mouse"></canvas></div></div>
-              <div class="loop-panel"><div class="loop-head">Decoded 3D <small>Drag to rotate</small></div>
+              <div class="loop-panel"><div class="loop-head">Decoded 3D <small>Fixed view</small></div>
                 <div class="loop-stage cloud-bg"><canvas id="dec-model" aria-label="Mouse decoded from spikes"></canvas></div></div>
               <div class="loop-panel"><div class="loop-head">Image change <small>Left</small></div>
                 <div class="loop-stage" id="dec-trace">
@@ -205,8 +205,8 @@
 
 <div class="tip" id="tip" role="tooltip" hidden></div>
 <script src="static/logo.js?v=12"></script>
-<script src="static/cloud.js?v=35"></script>
-<script src="static/teaser.js?v=72"></script>
+<script src="static/cloud.js?v=36"></script>
+<script src="static/teaser.js?v=73"></script>
 <script src="static/body_tuning.js?v=14"></script>
 <script src="static/site.js?v=18"></script>
 </body>

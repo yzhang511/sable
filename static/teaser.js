@@ -213,33 +213,31 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   // The detail view shares the spike clip and clock with the pipeline above.
   const element = name => document.getElementById('dec-' + name);
   const seek = element('seek'), trial = element('trial'), rate = element('rate');
-  const model = new Cloud.View(element('model'), {discrete: true, spin: false});
+  const model = new Cloud.View(element('model'), {discrete: true, spin: false, interactive: false});
   const video = element('video').getContext('2d');
   const recorded = new Image();
   recorded.src = 'static/images/ibl/dec-recorded.webp';
-  const focus = {
-    Paws: [[0, -.32, -.21], 10],
-    Body: [[0, -.14, -.13], 4]
-  };
-  let mouthClip;
-  const tongueButton = fig.querySelector('#dec-parts button[disabled]');
+  const detailClips = {};
+  const partButtons = fig.querySelectorAll('#dec-parts button');
   let motion, region = 'Paws', previous = -1;
   function selectRegion(name) {
     region = name;
     const tongue = name === 'Tongue';
     element('measure').textContent = tongue ? 'Mean pixel change near the mouth per 0.1 s' : 'Mean pixel change per 0.1 s';
-    const clip = tongue ? mouthClip : data;
+    const clip = detailClips[name] || data;
     if (clip && model.data !== clip) model.setSession(clip, 0);
-    [model.pivot, model.zoom] = tongue ? [[0, 0, 0], clip.meta.zoom] : focus[name];
-    model.pointScale = tongue ? 1 : model.zoom / 3.5;
-    model.yaw = tongue ? 0 : Math.PI / 2;
-    model.pitch = tongue ? 0 : -.15;
+    const paws = name === 'Paws';
+    model.pivot = paws ? [0, -.32, -.21] : [0, tongue ? 0 : .22, 0];
+    model.zoom = paws ? 10 : clip.meta.zoom;
+    model.pointScale = paws ? model.zoom / 3.5 : 1;
+    model.yaw = paws ? Math.PI / 2 : tongue ? 0 : .09;
+    model.pitch = paws ? -.15 : tongue ? 0 : -.04;
     model.dirty = true;
-    fig.querySelectorAll('#dec-parts button').forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
+    partButtons.forEach(b => b.setAttribute('aria-pressed', b.textContent === name));
     previous = -1;
     if (data) drawAll();
   }
-  fig.querySelectorAll('#dec-parts button').forEach(b => b.onclick = () => selectRegion(b.textContent));
+  partButtons.forEach(b => b.onclick = () => selectRegion(b.textContent));
   function jump(index) {
     cloudClock = index * SEG;
     setPlaying(false);
@@ -279,17 +277,22 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   }
   function initDetail() {
     model.setSession(data, 0);
-    loadClip('static/data/dec-mouth.json').then(clip => {
-      if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
-        info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
-        throw new Error('Mismatched mouth frames');
-      }
-      mouthClip = clip;
-      tongueButton.disabled = false;
-    }).catch(err => {
-      tongueButton.title = 'Mouth reconstruction unavailable';
-      console.warn(err);
-    });
+    for (const button of partButtons) {
+      const name = button.textContent;
+      if (name === 'Paws') continue;
+      const file = name === 'Tongue' ? 'dec-mouth' : 'dec-body';
+      loadClip('static/data/' + file + '.json').then(clip => {
+        if (clip.frames.length !== nF || clip.frames.some(({info}, i) =>
+          info.trial !== data.frames[i].info.trial || info.bin !== data.frames[i].info.bin)) {
+          throw new Error('Mismatched ' + name + ' frames');
+        }
+        detailClips[name] = clip;
+        button.disabled = false;
+      }).catch(err => {
+        button.title = name + ' reconstruction unavailable';
+        console.warn(err);
+      });
+    }
     data.meta.frames.forEach((frame,i) => {
       if (!frame.bin) trial.add(new Option('Trial ' + frame.trial, i));
     });
