@@ -425,6 +425,16 @@ document.querySelectorAll('.loop').forEach(function (fig) {
         sheets.some(function (im) { return im.naturalHeight * 2 !== im.naturalWidth * nF; })) {
       throw new Error('Mismatched cloud and camera frames');
     }
+    // Place the tread under the paws in the rotating Encoding view only.
+    var enc = res[1], lift = Math.round(.11 / enc.meta.scale), forward = Math.round(.04 / enc.meta.scale);
+    enc.frames.forEach(function (frame) {
+      var xyz = frame.xyz.slice();
+      for (var i = 3 * enc.meta.wheel_start; i < xyz.length; i += 3) {
+        xyz[i+1] += lift;
+        xyz[i+2] += forward;
+      }
+      frame.xyz = xyz;
+    });
     views.forEach(function (v, i) { v.setSession(res[i], 0); });
     neural = unpack(res[2]);
     if (['decode', 'encode'].some(function (row) {

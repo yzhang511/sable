@@ -240,12 +240,15 @@
     var x0 = .14 / source.meta.scale;
     // Set the left pivot farther back to shift the rotated wheel screen-right.
     var z0 = -.33 / source.meta.scale;
+    // Align the rotated tread with both paws using a fixed translation.
+    var dx = -.135 / source.meta.scale, dy = Math.round(.11 / source.meta.scale), dz = .10 / source.meta.scale;
     var frames = source.frames.map(function (frame) {
       var xyz = frame.xyz.slice();
       for (var i = 3 * source.meta.wheel_start; i < xyz.length; i += 3) {
         var x = xyz[i] - x0, z = xyz[i+2] - z0;
-        xyz[i] = Math.round(x0 + x*c + z*s);
-        xyz[i+2] = Math.round(z0 - x*s + z*c);
+        xyz[i] = Math.round(x0 + x*c + z*s + dx);
+        xyz[i+1] += dy;
+        xyz[i+2] = Math.round(z0 - x*s + z*c + dz);
       }
       return Object.assign({}, frame, { xyz: xyz });
     });
