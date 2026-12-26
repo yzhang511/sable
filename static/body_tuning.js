@@ -286,7 +286,7 @@
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/neuron_mouse.json?v=1').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/neuron_mouse.json?v=2').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1];
       ['recorded', 'predicted', 'movement'].forEach(function (k) { data[k] = b64(data[k]); });
       labels = b64(clip.meta.cloud_labels);

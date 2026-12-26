@@ -324,6 +324,8 @@
         // point then slides between pixels instead of snapping to the grid.
         if (this.fade) gray *= this.fade[i];
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr;
+        var surface = this.data.meta.session === 'neuron-mouse' && !rig && !wheel;
+        if (surface) radius = dpr * Math.min(2.85, 1.35 * this.zoom / 3.6);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
           if (ry < 0 || ry >= h) continue;
           var wy = Math.min(1, radius + 0.5 - Math.abs(ry + 0.5 - py));
@@ -331,13 +333,19 @@
             if (rx < 0 || rx >= w) continue;
             var wx = Math.min(1, radius + 0.5 - Math.abs(rx + 0.5 - px));
             var index = ry * w + rx;
-            var intensity = Math.round(gray * wx * wy);
+            var coverage = wx * wy;
+            if (surface) {
+              var dx = rx + 0.5 - px, dy = ry + 0.5 - py;
+              coverage = Math.min(1, (1 - (dx*dx + dy*dy)/(radius*radius)) * 1.6);
+              if (coverage <= 0) continue;
+            }
+            var intensity = Math.round(gray * coverage);
             // Within the face, keep opaque foreground samples in front of
             // distant ones. Adjacent samples on one surface share coverage.
             var faceLayer = face > 0.45 && (pix[index] & 1024);
             if (faceLayer && d > zbuf[index]+0.045) continue;
             if (intensity > (pix[index] & 255) ||
-                (faceLayer && d < zbuf[index]-0.045 && wx*wy > 0.52)) {
+                (faceLayer && d < zbuf[index]-0.045 && coverage > 0.52)) {
               // Keep coverage independent of hue until the shading pass.
               pix[index] = intensity | (rig ? 256 : wheel ? 512 : face > 0.45 ? 1024 : 0);
               zbuf[index] = d;
