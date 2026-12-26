@@ -153,11 +153,12 @@
 
   /* ---------- movement and firing rates ---------- */
   // Reserve space between nonconsecutive trials without covering any bins.
+  function trialGap(box) { return Math.min(18 * dpr, box.w * 0.08); }
   function binWidth(box) {
-    return (box.w - (data.n_bins / data.trial_bins - 1) * 9 * dpr) / data.n_bins;
+    return (box.w - (data.n_bins / data.trial_bins - 1) * trialGap(box)) / data.n_bins;
   }
   function binX(box, bin) {
-    return box.x + bin * binWidth(box) + Math.floor(bin / data.trial_bins) * 9 * dpr;
+    return box.x + bin * binWidth(box) + Math.floor(bin / data.trial_bins) * trialGap(box);
   }
   function trace(ctx, values, row, box, color, width) {
     var k = data.trial_bins;
