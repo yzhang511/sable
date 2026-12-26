@@ -125,6 +125,20 @@ section.insight { padding-top: clamp(36px, 5vw, 60px); }
 
 .insight span { display: block; font-size: 1.1rem; margin-top: 2px; color: var(--muted); }
 .insight li + li::before { content: '→'; content: '→' / ''; position: absolute; right: 100%; top: 50%; width: 72px; transform: translateY(-50%); text-align: center; font-size: 1.4rem; line-height: 1; color: #000; }
+#demos {
+  position: relative;
+  isolation: isolate;
+  margin-top: clamp(44px, 4vw + 12px, 68px);
+  padding-block: clamp(32px, 4vw, 60px);
+}
+#demos::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  background: #f1f7ff;
+  z-index: -1;
+}
+#bibtex { padding-top: clamp(32px, 4vw, 60px); }
 .demo-intro { margin: 0 auto 14px; text-align: center; font-size: clamp(1.1rem, 0.95rem + 0.5vw, 1.35rem); line-height: 1.4; text-wrap: balance; }
 .demo-intro b { font-weight: 700; color: #bd5000; }
 @media (max-width: 720px) {
