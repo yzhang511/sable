@@ -46,7 +46,7 @@ header.hero { padding: 40px 0 24px; text-align: center; }
 
 /* ---------- teaser ---------- */
 .teaser { padding: 40px 0 0; }
-#teaser-film { display: block; width: 100%; height: auto; border-radius: 12px; background: #090a11; }
+#teaser-film { display: block; width: 100%; height: auto; border-radius: 12px; background: var(--bg); }
 .teaser-gif { display: block; width: 100%; height: auto; }
 .recon-inputs { display: grid; gap: 10px; }
 .cam-tile { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: #050507; aspect-ratio: 1; }
