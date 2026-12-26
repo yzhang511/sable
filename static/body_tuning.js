@@ -25,7 +25,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth, pawIds;
+  var data, view, labels, ranks = [], clip, mouth, pawIds, torso;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -259,6 +259,10 @@
       var next = frame + 1;
       if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
       view.setBlend(frame, next, t - frame);
+      // Hold the body still while the tracked paws and wheel follow the recording.
+      view.cur.set(torso.xyz);
+      view.lum.set(torso.lum);
+      view.fade.fill(1, 0, torso.lum.length);
       interpolatePaws(frame, next, t - frame);
     } else {
       view.setFrame(frame, false);
@@ -371,6 +375,11 @@
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       // Keep the neuron viewer's point sizing local to this panel.
       clip = Object.assign({}, clip, { frames: trackedFrames(clip, new Int16Array(res[3])), meta: Object.assign({}, clip.meta, { session: 'neuron-mouse' }) });
+      var reference = clip.frames[1], end = clip.meta.rig_start;
+      torso = {
+        xyz: Float32Array.from(reference.xyz.subarray(0, 3 * end), function (x) { return x * clip.meta.scale; }),
+        lum: reference.lum.subarray(0, end)
+      };
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
