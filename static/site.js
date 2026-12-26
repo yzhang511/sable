@@ -60,7 +60,7 @@
     rows.forEach(function (r) {
       var col = document.createElement('div');
       col.className = 'vb-col' + (r.ours ? ' is-ours' : '') + (r.hatch ? ' is-hatch' : '');
-      col.innerHTML = '<span class="vb-description">' + r.note + '</span><span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '</span>';
+      col.innerHTML = '<span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '<span class="vb-description">' + r.note + '</span></span>';
       plot.appendChild(col);
       var bar = col.querySelector('.vb-bar');
       requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.height = pct(r.v) + '%'; }); });
