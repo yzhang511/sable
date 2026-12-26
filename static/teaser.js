@@ -426,7 +426,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
       throw new Error('Mismatched cloud and camera frames');
     }
     // Place the tread under the paws in the rotating Encoding view only.
-    var enc = res[1], lift = Math.round(.05 / enc.meta.scale), forward = Math.round(.04 / enc.meta.scale);
+    var enc = res[1], lift = Math.round(.03 / enc.meta.scale), forward = Math.round(.04 / enc.meta.scale);
     // Turn the wheel inward around the same contact point as the paw views.
     var angle = 7 * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
     var x0 = .14 / enc.meta.scale, z0 = -.33 / enc.meta.scale;
