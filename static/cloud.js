@@ -262,7 +262,6 @@
     var ox = w / 2, oy = h / 2, pivot = this.pivot;
     var cur = this.cur, lum = this.lum, view = this.data.viewId, n = this.data.n;
     // Leave visible gaps between samples in the left-camera mouth crop.
-    var paw = this.data.meta.session === 'enc-left-paw' || this.data.meta.session === 'enc-right-paw';
     var decodedMouth = this.data.meta.session === 'dec-mouth';
     var mouth = decodedMouth || this.data.meta.session === 'enc-mouth';
     var byCam = this.colorMode === 'camera';
@@ -330,15 +329,13 @@
         if (wheel) gray = Math.min(94, 16 + 0.94 * l + 6 * z2);
         // Distribute each dot over the pixels it actually covers. A moving
         // point then slides between pixels instead of snapping to the grid.
-        if (paw) gray = Math.min(245, Math.max(22, l + 30 * z2));
-        else if (decodedMouth) gray = Math.max(35, Math.min(244, 52 + 1.65 * l + 38 * z2));
+        if (decodedMouth) gray = Math.max(35, Math.min(244, 52 + 1.65 * l + 38 * z2));
         else if (mouth) gray = Math.min(238, 22 + 1.55 * l);
         if (this.fade) gray *= this.fade[i];
         var tinted = this.pointTint && this.pointTint.labels[i] === this.pointTint.label;
         var radius = (rig ? 0.69 : 0.58 + 0.095*face) * dpr * (this.pointScale || 1);
-        var surface = (paw || mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
-        if (paw) radius = Math.max(.72 * dpr, extent / 196) * (5.4 / d);
-        else if (decodedMouth) radius = Math.max(.92 * dpr, extent / 132) * (5.4 / d);
+        var surface = (mouth || this.data.meta.session === 'neuron-mouse') && !rig && !wheel;
+        if (decodedMouth) radius = Math.max(.92 * dpr, extent / 132) * (5.4 / d);
         else if (mouth) radius = Math.max(1.05 * dpr, Math.min(w, h) / 121);
         else if (surface) radius = dpr * Math.min(2.65, 1.05 * this.zoom / 3.6);
         for (var ry = Math.floor(py - radius); ry < py + radius; ry++) {
@@ -357,7 +354,7 @@
             var intensity = Math.round(gray * coverage);
             // Within the face, keep opaque foreground samples in front of
             // distant ones. Adjacent samples on one surface share coverage.
-            var faceLayer = !paw && face > 0.45 && (pix[index] & 1024);
+            var faceLayer = face > 0.45 && (pix[index] & 1024);
             if (faceLayer && d > zbuf[index]+0.045) continue;
             if (intensity > (pix[index] & 255) ||
                 (faceLayer && d < zbuf[index]-0.045 && coverage > 0.52)) {
