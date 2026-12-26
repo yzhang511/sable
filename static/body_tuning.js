@@ -110,7 +110,7 @@
     var box = mouse.getBoundingClientRect(), mx = (e.clientX - box.left) * dpr, my = (e.clientY - box.top) * dpr;
     var at = projector(), reach = (e.pointerType === 'touch' ? 20 : 12) * dpr, best = -1, score = 1e9;
     for (var i = 0; i < labels.length; i++) {
-      if (!labels[i] || view.lum[i] < 16) continue;
+      if (labels[i] > partCount || !labels[i] || view.lum[i] < 16) continue;
       var q = at(i), gap = Math.hypot(q[0] - mx, q[1] - my);
       if (gap > reach) continue;
       var x = Math.max(0, Math.min(mouse.width - 1, Math.round(q[0])));
@@ -218,19 +218,20 @@
     ctx.textAlign = 'right'; ctx.fillText(clock.toFixed(1) + ' s', w - pad, h - 7 * dpr);
     ctx.fillStyle = '#fff'; ctx.fillRect(x + clock / (data.n_bins * data.bin) * W - 0.75 * dpr, top.y, 1.5 * dpr, h - top.y - pad - line);
   }
+  var partCount = root.querySelectorAll('[data-part]').length;
   function best(n) { return data.tuning[n].indexOf(Math.max.apply(null, data.tuning[n])); }
 
   /* ---------- state ---------- */
   function select(j, n) {
     var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var next = close ? mouth : clip;
-    if (view.data !== next) {
-      view.pivot = close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
-      view.zoom = close ? mouth.meta.zoom : 3.6;
-      view.yaw = close ? 0.19 : 0;
-      view.pitch = close ? -0.08 : -0.24;
-      view.setSession(next, view.frameIdx);
-    }
+    var paw = isPaw(j) && n == null;
+    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, -0.07] : close ? [-0.5, -0.18, 0] : [0.02, -0.1, -0.05];
+    view.zoom = paw ? 10 : close ? mouth.meta.zoom : 3.6;
+    view.pointScale = paw ? 10 / 3.5 : 1;
+    view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? 0.19 : 0;
+    view.pitch = paw ? -0.15 : close ? -0.08 : -0.24;
+    if (view.data !== next) view.setSession(next, view.frameIdx);
     part = j; neuron = n == null ? -1 : n;
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.setAttribute('aria-pressed', neuron < 0 && +b.dataset.part === part);
@@ -271,7 +272,7 @@
     });
     bindClick(pca, function (e) {
       var n = pickNeuron(e);
-      if (n >= 0) select(best(n), n); else if (neuron >= 0) select(part);
+      if (n >= 0) select(best(n), n); else if (neuron >= 0) select(part < partCount ? part : 1);
     }, function (e) { hoverNeuron = pickNeuron(e); pca.style.cursor = hoverNeuron >= 0 ? 'pointer' : 'default'; });
     root.querySelectorAll('[data-part]').forEach(function (b) {
       b.addEventListener('click', function () { touch(); select(+b.dataset.part); });
@@ -287,7 +288,7 @@
     clock = (clock + dt) % (data.n_bins * data.bin);
     if (!touched) {
       cycleClock += dt;
-      if (cycleClock > CYCLE) { cycleClock = 0; select((part + 1) % data.parts.length); }
+      if (cycleClock > CYCLE) { cycleClock = 0; select((part + 1) % partCount); }
     }
     draw();
     raf = requestAnimationFrame(tick);
