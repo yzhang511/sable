@@ -96,6 +96,8 @@ for side,(left,top,nx,ny) in enumerate([(25,48,48,89),(212,55,291,96)]):
     nose = (back**2+below**2)<38
     hairs = (below>=9)&(below<=26)&(back<.75*(below-9)-2)&(back>-20)
     keep = (rng.random(u.shape)<.57)|hairs|((below>33)&(back<36))
+    # Exclude the upper cheek and eye region in both camera crops.
+    keep &= (back < 40) | (below > -8 + .22*(back-40))
     # Retain the camera silhouette of fine strands and the moving lower lip.
     coords[:,hairs,0] += sign*.018*np.maximum(0,.75*(below[hairs]-9)-back[hairs]-3)
     coords[:,hairs,2] += .012*np.maximum(0,.75*(below[hairs]-9)-back[hairs]-3)
@@ -123,7 +125,7 @@ for k,f in enumerate(source['frames']):
     blob.extend(np.rint(points[k]/scale).clip(-32767,32767).astype('<i2').tobytes())
     blob.extend(lum[k].tobytes())
 print(n,np.percentile(points[lum>0],[1,50,99],axis=0))
-meta = dict(session='enc-mouth',version=7,file=str(out/'enc-mouth.bin'),n_points=n,
-            rig_start=n,wheel_start=n,scale=scale,zoom=2.28,frames=rows)
+meta = dict(session='enc-mouth',version=8,file=str(out/'enc-mouth.bin'),n_points=n,
+            rig_start=n,wheel_start=n,scale=scale,zoom=2.65,frames=rows)
 (out/'enc-mouth.bin').write_bytes(blob)
 (out/'enc-mouth.json').write_text(json.dumps(meta))

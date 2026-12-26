@@ -229,10 +229,10 @@
     var close = ['tongue', 'whiskers', 'nose'].includes(data.parts[j]) && n == null;
     var next = close ? mouth : clip;
     var paw = isPaw(j) && n == null;
-    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, -0.07] : close ? [0, -0.45, -0.45] : [0.02, -0.1, -0.05];
+    view.pivot = paw ? [0, j === 0 ? -0.21 : -0.46, -0.07] : close ? [0.14, -0.49, -0.45] : [0.02, -0.1, -0.05];
     view.zoom = paw ? 10 : close ? mouth.meta.zoom : 3.6;
     view.pointScale = paw ? 1.8 : 1;
-    view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? -0.28 : 0;
+    view.yaw = paw ? (j === 0 ? -1 : 1) * Math.PI / 2 : close ? -0.86 : 0;
     view.pitch = paw ? -0.15 : close ? -0.09 : -0.24;
     if (view.data !== next || (!paw && view.fade)) {
       view.fade = null;
@@ -358,7 +358,7 @@
   }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=7').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=8').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1]; mouth = res[2];
       if (mouth.frames.length !== clip.frames.length || mouth.frames.some(function (f, i) {
         var ref = clip.frames[i].info;
