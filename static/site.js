@@ -60,23 +60,24 @@
     rows.forEach(function (r) {
       var col = document.createElement('div');
       col.className = 'vb-col' + (r.ours ? ' is-ours' : '') + (r.hatch ? ' is-hatch' : '');
-      col.innerHTML = '<span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '</span>';
+      col.innerHTML = '<span class="vb-description">' + r.note + '</span><span class="vb-bar"><b>' + o.fmt(r.v) + '</b></span><span class="vb-name">' + r.name + '</span>';
       plot.appendChild(col);
       var bar = col.querySelector('.vb-bar');
       requestAnimationFrame(function () { requestAnimationFrame(function () { bar.style.height = pct(r.v) + '%'; }); });
-      bindTip(col, '<b>' + r.name + '</b>' + (r.note ? '<span class="tip-sub">' + r.note + '</span>' : '') + '<span class="tip-val">' + o.fmt(r.v) + o.unit + '</span>');
+      if (!o.noTooltip) bindTip(col, '<b>' + r.name + '</b>' + (r.note ? '<span class="tip-sub">' + r.note + '</span>' : '') + '<span class="tip-val">' + o.fmt(r.v) + o.unit + '</span>');
     });
     el.appendChild(plot);
+    if (o.axis) el.insertAdjacentHTML('afterbegin', '<span class="vb-axis">' + o.axis + '</span>');
   }
 
   // encoding (Fig. 4B)
   var ENC = [
-    { name: 'DINOv3', note: 'pretrained 2D semantic features', v: 0.153 },
-    { name: 'SABLE w/o geom', note: 'same model, no geometric loss', v: 0.168, hatch: true },
-    { name: 'SABLE', note: 'full model, 3D embeddings', v: 0.182, ours: true }
+    { name: 'DINOv3', note: '2D behavioral semantics with strong visual pretraining', v: 0.153 },
+    { name: 'SABLE w/o 3D supervision', note: 'Same architecture without 3D supervision', v: 0.168, hatch: true },
+    { name: 'SABLE', note: '3D behavioral structure', v: 0.182, ours: true }
   ];
   function drawEnc() {
-    vbars($('enc-bars'), ENC, { max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
+    vbars($('enc-bars'), ENC, { noTooltip: true, axis: 'Bits per spike', max: 0.2, step: 0.05, unit: ' bits/spike', fmt: function (v, t) { return t ? v.toFixed(2) : v.toFixed(3); } });
   }
 
   var drawn = {};

@@ -15,7 +15,7 @@
   <link rel="apple-touch-icon" href="static/images/apple-touch-icon.png?v=12">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="static/style.css?v=43">
+  <link rel="stylesheet" href="static/style.css?v=44">
   <script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
@@ -94,21 +94,21 @@
       <!-- encoding -->
       <div class="panel" id="encoding" role="tabpanel" aria-labelledby="tab-encoding">
         <div class="loop-row loop-encode">
-          <div class="loop-row-head"><h3><b>Encode</b> neural activity from 3D behavior</h3><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
+          <div class="loop-row-head"><h3><b>Predict</b> neural activity from 3D behavior</h3><button type="button" class="loop-play" aria-label="Pause" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/><path class="i-play" d="M8 5v14l11-7z"/></svg></button></div>
           <div class="loop-grid">
             <div class="loop-panel">
-              <div class="loop-head"><span>Original views</span><small>Left · Right</small></div>
+              <div class="loop-head"><span>Original camera views</span><small>Left · Right</small></div>
               <div class="loop-stage loop-cameras"><div class="loop-pair" id="results-loop-inputs"><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Left IBL camera frame for this point cloud"></div><div class="loop-view"><img src="static/images/ibl/teaser-video.webp?v=1" alt="Right IBL camera frame for this point cloud"></div></div></div>
             </div>
             <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>from video</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas><span class="stage-status" id="results-loop-status">Loading reconstruction…</span></div></div>
+            <div class="loop-panel"><div class="loop-head"><span>3D behavior</span><small>reconstructed from SABLE latents</small></div><div class="loop-stage cloud-bg"><canvas id="results-loop-cloud-enc" role="img" aria-label="Mouse A point cloud reconstructed from video, with both front paws at the wheel"></canvas><span class="stage-status" id="results-loop-status">Loading reconstruction…</span></div></div>
             <div class="loop-arrow" aria-hidden="true"><svg viewBox="0 0 64 24"><path class="flow" d="M2 12h52"/><path d="M48 5l9 7-9 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-            <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted from 3D</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-rates" role="img" aria-label="Predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
+            <div class="loop-panel"><div class="loop-head"><span>Neural activity</span><small>predicted from SABLE latents</small></div><div class="loop-stage loop-neural"><canvas id="results-loop-rates" role="img" aria-label="Predicted firing rates of 48 Mouse A neurons during the same four trials as the video"></canvas></div></div>
           </div>
         </div>
         <div class="enc-grid">
           <div class="chart-card">
-            <h4>Average bits per spike <span class="muted">(2,619 neurons, 5-fold CV)</span></h4>
+            <h4>Encoding model benchmark <span class="muted">(2,619 neurons, 5-fold CV)</span></h4>
             <div class="vbars" id="enc-bars" role="img" aria-label="Encoding performance by representation"></div>
           </div>
           <div class="chart-card" id="body-tuning">
@@ -173,6 +173,6 @@
 <script src="static/cloud.js?v=28"></script>
 <script src="static/teaser.js?v=67"></script>
 <script src="static/body_tuning.js?v=3"></script>
-<script src="static/site.js?v=9"></script>
+<script src="static/site.js?v=10"></script>
 </body>
 </html>

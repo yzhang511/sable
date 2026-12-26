@@ -182,7 +182,7 @@ output { font-variant-numeric: tabular-nums; color: var(--fg); font-size: 0.82re
 /* ---------- charts ---------- */
 .dec-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 14px; align-items: start; }
 /* the chart takes the left third; the right two thirds are free for new content */
-.enc-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 14px; }
+.enc-grid { display: grid; grid-template-columns: minmax(0, 0.85fr) minmax(0, 2.15fr); gap: 14px; }
 @media (max-width: 760px) { .enc-grid { grid-template-columns: minmax(0, 1fr); } }
 /* neurons tuned to body parts */
 #body-tuning { min-width: 0; display: flex; flex-direction: column; }
@@ -306,3 +306,8 @@ footer { padding: 32px 0 48px; color: var(--muted); font-size: 0.9rem; text-alig
 footer .wrap { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 12px; }
 footer .footer-title { font-weight: 700; color: var(--fg); font-size: 1rem; }
 footer b { color: var(--fg); }
+
+#enc-bars { position: relative; padding-left: 14px; }
+#enc-bars .vb-plot { margin-top: 106px; margin-bottom: 72px; }
+.vb-axis { position: absolute; left: -9px; top: 50%; writing-mode: vertical-rl; transform: translateY(-50%) rotate(180deg); font-size: 0.75rem; color: var(--muted); }
+.vb-description { position: absolute; bottom: calc(100% + 18px); left: 0; right: 0; padding: 0 3px; text-align: center; font-size: 0.7rem; line-height: 1.3; }
