@@ -24,7 +24,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth, pawClip;
+  var data, view, labels, ranks = [], clip, mouth, pawClip, rightPawClip;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -231,13 +231,32 @@
     return scores.indexOf(Math.max.apply(null, scores));
   }
 
+  var RIGHT_YAW = .72;
+
+  // Reverse the apparent wheel angle around the tread under the
+  // right paw. Keep the camera and the mouse in their original positions.
+  function turnWheel(source) {
+    var angle = -2 * RIGHT_YAW, c = Math.cos(angle), s = Math.sin(angle);
+    var x0 = -.14 / source.meta.scale, z0 = -.15 / source.meta.scale;
+    var frames = source.frames.map(function (frame) {
+      var xyz = frame.xyz.slice();
+      for (var i = 3 * source.meta.wheel_start; i < xyz.length; i += 3) {
+        var x = xyz[i] - x0, z = xyz[i+2] - z0;
+        xyz[i] = Math.round(x0 + x*c + z*s);
+        xyz[i+2] = Math.round(z0 - x*s + z*c);
+      }
+      return Object.assign({}, frame, { xyz: xyz });
+    });
+    return Object.assign({}, source, { frames: frames });
+  }
+
   function select(j, n) {
-    var paw = isPaw(j), next = paw ? pawClip : mouth;
+    var paw = isPaw(j), next = paw ? (j ? rightPawClip : pawClip) : mouth;
     view.pivot = paw ? (j ? [-.09, -.39, -.1] : [.1, -.31, -.1]) : [-0.5, -0.18, 0];
     view.zoom = paw ? 6.1 : mouth.meta.zoom;
     view.pointScale = paw ? view.zoom / 3.05 : 1;
     view.setPointTint(paw ? labels : null, j + 1, paw && colorOf(j).map(function (c) { return Math.round(0.75 * c + 0.25 * 255); }));
-    view.yaw = paw ? (j ? .72 : -.78) : 0.19;
+    view.yaw = paw ? (j ? RIGHT_YAW : -.78) : 0.19;
     view.pitch = paw ? -.23 : -0.08;
     if (view.data !== next || (!paw && view.fade)) {
       view.fade = null;
@@ -455,6 +474,7 @@
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       pawClip = refinePaws(clip);
+      rightPawClip = turnWheel(pawClip);
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
           .sort(function (a, b) { return data.drop[b] - data.drop[a]; }).slice(0, TOP);
