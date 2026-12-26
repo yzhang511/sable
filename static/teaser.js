@@ -217,9 +217,11 @@ document.querySelectorAll('.loop').forEach(function (fig) {
   const video = element('video').getContext('2d');
   const render = element('render').getContext('2d');
   // Each row of the decoded sheet contains the left and right views, in that order.
-  const decodedLeft = part('decoded').querySelector('img');
+  const decodedViews = part('decoded').querySelector('img');
   const recorded = new Image();
   recorded.src = 'static/images/ibl/dec-recorded.webp';
+  const rightPaws = new Image();
+  rightPaws.src = 'static/images/ibl/dec-paws-right.webp';
   let mouthClip;
   const partButtons = fig.querySelectorAll('#dec-parts button');
   let motion, region = 'Paws', previous = -1;
@@ -283,13 +285,19 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     trial.value = start;
     seek.value = step;
     element('time').value = (step * SEG).toFixed(1) + ' s';
-    const [x, y, size] = motion[region].box;
-    const crop = [x, y + 320 * index, size, size, 0, 0, 320, 320];
-    video.drawImage(recorded, ...crop);
-    render.drawImage(decodedLeft, ...crop);
+    const dest = [0, 0, 320, 320];
     if (region === 'Tongue') {
+      const [x, y, size] = motion.Tongue.box;
+      const crop = [x, y + 320 * index, size, size];
+      video.drawImage(recorded, ...crop, ...dest);
+      render.drawImage(decodedViews, ...crop, ...dest);
       if (!tubeMask) tubeMask = spoutMask(motion.Tongue.box);
       render.drawImage(tubeMask, 0, 0);
+    } else {
+      // Match tools/build_decoding_paws.py in the right half of the decoded sheet.
+      const size = rightPaws.naturalWidth;
+      video.drawImage(rightPaws, 0, size * index, size, size, ...dest);
+      render.drawImage(decodedViews, 320 + 50, 320 * index + 114, size, size, ...dest);
     }
     model.setFrame(index, false);
     model.render();
@@ -312,7 +320,7 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     data.meta.frames.forEach((frame,i) => {
       if (!frame.bin) trial.add(new Option('Trial ' + frame.trial, i));
     });
-    Promise.all([fetch('static/data/dec-motion.json?v=2').then(r => r.json()), recorded.decode()])
+    Promise.all([fetch('static/data/dec-motion.json?v=2').then(r => r.json()), recorded.decode(), rightPaws.decode()])
       .then(([series]) => { motion = series; selectRegion(region); })
       .catch(() => { element('video').parentElement.textContent = 'Could not load the recorded comparison.'; });
   }
