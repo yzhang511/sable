@@ -3,6 +3,7 @@
 Run from the site root with the directory of build_teaser_trials.py trial archives.
 """
 import json
+from build_tongue_samples import MASKS
 import sys
 from pathlib import Path
 
@@ -47,8 +48,23 @@ for trial in dict.fromkeys(f['trial'] for f in source['frames']):
         coords = np.column_stack((uv[:, 0]*d, -uv[:, 1]*d, 5.4-d))
         lum = np.where(mask[y, x], np.maximum(16, light[y, x]*.70), 0).astype('u1')
         coords[lum == 0] = 0
+        # Follow the leading edge of the muzzle. The whisker pad is a
+        # regional proxy because individual hairs are below crop resolution.
+        edge = np.argmax(mask[16:26], axis=1)
+        nx = int(np.median(edge)) + 4
+        ny = int(np.argmin(np.convolve(edge, np.ones(3), mode='valid'))) + 17
+        face = {}
+        for name, cx, cy, rx, ry in [('nose', nx, ny, 6, 6),
+                                     ('whiskers', nx+15, ny+5, 10, 8)]:
+            region = ((x-cx)/rx)**2 + ((y-cy)/ry)**2 < 1
+            face[name] = np.flatnonzero(region & (lum > 0)).tolist()
+        if len(rows) in MASKS:
+            first, spans = MASKS[len(rows)]
+            face['tongue'] = [i for j, (a, b) in enumerate(spans)
+                              for col in range(a, b+1)
+                              if lum[i := (first+j-top)*size + col-left]]
         blob.extend(bytes(-len(blob) % 2))
-        rows.append(dict(trial=trial, bin=int(b), xyz_offset=len(blob), lum_offset=len(blob)+6*n))
+        rows.append(dict(face=face, trial=trial, bin=int(b), xyz_offset=len(blob), lum_offset=len(blob)+6*n))
         blob.extend(np.rint(coords/scale).clip(-32767,32767).astype('<i2').tobytes())
         blob.extend(lum.tobytes())
 assert [(f['trial'], f['bin']) for f in rows] == [(f['trial'], f['bin']) for f in source['frames']]

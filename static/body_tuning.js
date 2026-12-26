@@ -74,6 +74,22 @@
       return j === hoverPart ? 0.55 : 0;
     });
   }
+  function paintFace() {
+    var name = data.parts[part];
+    var ids = mouth.frames[view.frameIdx].info.face[name];
+    if (!ids) return;
+    var at = projector(), ctx = view.ctx;
+    var radius = Math.max(1.05 * dpr, Math.min(mouse.width, mouse.height) / 121);
+    if (name !== 'tongue') radius *= 0.82;
+    ctx.fillStyle = rgba(colorOf(part), name === 'tongue' ? 1 : 0.86);
+    ctx.beginPath();
+    ids.forEach(function (id) {
+      var q = at(id);
+      ctx.moveTo(q[0] + radius, q[1]);
+      ctx.arc(q[0], q[1], radius, 0, Math.PI * 2);
+    });
+    ctx.fill();
+  }
   function paintParts() {
     var ctx = view.ctx, at = projector(), weights = partWeights();
     var r = 1.05 * dpr, w = mouse.width, h = mouse.height;
@@ -284,7 +300,7 @@
   function json(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
 
   function start() {
-    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=1').then(Cloud.loadSession)]).then(function (res) {
+    Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=2').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1]; mouth = res[2];
       if (mouth.frames.length !== clip.frames.length || mouth.frames.some(function (f, i) {
         var ref = clip.frames[i].info;
@@ -305,7 +321,9 @@
       var render = view.render;
       view.render = function () {
         render.call(view);
-        if (view.data === clip && view.zbuf && mouse.width) paintParts();
+        if (view.zbuf && mouse.width) {
+          if (view.data === mouth) paintFace(); else paintParts();
+        }
       };
       view.setSession(clip, 0);
 
