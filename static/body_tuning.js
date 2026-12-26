@@ -580,7 +580,7 @@
       var after = poses[Math.min(poses.length-1, k+1)][0][0];
       var inward = Math.max(0, pose[0][0] - before, after - pose[0][0]);
       var tuck = Math.min(0.03 * length, 0.085 * inward);
-      var overlap = Math.min(0.035 * length, 0.4 * loss + tuck);
+      var overlap = Math.min(0.035 * length, Math.max(0.01 * length, 0.4 * loss + tuck));
       offsets[0][1] += loss;
       offsets[0][0] += loss * Math.min(0.65, Math.abs(pose[0][0] - pose[1][0]) / length);
       ids.forEach(function (id) {
