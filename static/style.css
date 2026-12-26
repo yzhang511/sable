@@ -318,4 +318,4 @@ footer b { color: var(--fg); }
 
 #tip:has(.benchmark-annotation) { max-width: 165px; padding: 8px 10px; line-height: 1.4; }
 
-.vb-axis-arrow { display: inline-block; writing-mode: horizontal-tb; cursor: help; font-size: 1.15rem; font-weight: 700; line-height: 1; padding: 2px; pointer-events: auto; }
+.vb-axis-arrow { display: inline-block; transform: rotate(-90deg); cursor: help; font-size: 1.15rem; font-weight: 700; line-height: 1; padding: 2px; pointer-events: auto; }
