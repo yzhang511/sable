@@ -492,6 +492,54 @@
     matchRegions(a, b, left.slice(mid), right.slice(mid));
   }
 
+  // A spatial split can put adjacent points on opposite sides of a partition.
+  // Swap destinations when this shortens the two paths in squared 3D distance.
+  function refineMatches(prev, frame, ids) {
+    var a = prev.xyz, b = frame.xyz, light = frame.lum;
+    for (var pass = 0; pass < 3; pass++) {
+      var changed = false;
+      for (var m = 0; m < ids.length; m++) {
+        var i = 3*ids[m], best = -1, cost = 0;
+        for (var n = m+1; n < ids.length; n++) {
+          var j = 3*ids[n];
+          var dot = (a[i]-a[j])*(b[i]-b[j]) + (a[i+1]-a[j+1])*(b[i+1]-b[j+1]) +
+            (a[i+2]-a[j+2])*(b[i+2]-b[j+2]);
+          if (dot < cost) { best = n; cost = dot; }
+        }
+        if (best < 0) continue;
+        changed = true;
+        var dest = ids[best], value = light[dest];
+        light[dest] = light[ids[m]]; light[ids[m]] = value;
+        for (var d = 0; d < 3; d++) {
+          var tmp = b[i+d];
+          b[i+d] = b[3*dest+d]; b[3*dest+d] = tmp;
+        }
+      }
+      if (!changed) break;
+    }
+  }
+
+  // Apply a symmetric filter in paw-relative coordinates. Subtracting the
+  // mean correction keeps the recorded center trajectory and its timing.
+  function smoothTracks(trial, ids, samples) {
+    var raw = trial.map(function (f) { return f.xyz.slice(); });
+    for (var k = 1; k < trial.length-1; k++) {
+      if (!samples[k-1].length || !samples[k].length || !samples[k+1].length) continue;
+      var mean = [0,0,0], corrections = new Float32Array(3*ids.length);
+      ids.forEach(function (id, m) {
+        for (var d = 0; d < 3; d++) {
+          var j = 3*id+d;
+          var delta = (raw[k-1][j] + raw[k+1][j] - 2*raw[k][j]) * 0.18;
+          corrections[3*m+d] = delta;
+          mean[d] += delta / ids.length;
+        }
+      });
+      ids.forEach(function (id, m) {
+        for (var d = 0; d < 3; d++) trial[k].xyz[3*id+d] += Math.round(corrections[3*m+d] - mean[d]);
+      });
+    }
+  }
+
   function trackPaws(frames) {
     var slots = [[], []];
     labels.forEach(function (g,i) { if (g === 1 || g === 2) slots[g-1].push(i); });
@@ -518,7 +566,9 @@
           }
           var expanded = active.map(function (_,i) { return points[Math.floor(i*points.length/count)]; });
           matchRegions(prev || f, dst, active.slice(), expanded);
+          if (prev) refineMatches(prev, f, active);
         });
+        if (count) smoothTracks(trial, active, samples);
       });
     }
     return slots[0].concat(slots[1]);
