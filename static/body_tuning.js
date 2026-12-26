@@ -236,7 +236,9 @@
   // Reverse the apparent wheel angle around the tread under the
   // left paw. Keep the camera and the mouse in their original positions.
   function turnWheel(source) {
-    var angle = -2 * PAW_YAW, c = Math.cos(angle), s = Math.sin(angle);
+    // Turn the right edge seven degrees away from the viewer.
+    var angle = -2 * PAW_YAW + 7 * Math.PI / 180;
+    var c = Math.cos(angle), s = Math.sin(angle);
     var x0 = .14 / source.meta.scale;
     // Set the left pivot farther back to shift the rotated wheel screen-right.
     var z0 = -.33 / source.meta.scale;

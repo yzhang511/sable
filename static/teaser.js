@@ -427,13 +427,17 @@ document.querySelectorAll('.loop').forEach(function (fig) {
     }
     // Place the tread under the paws in the rotating Encoding view only.
     var enc = res[1], lift = Math.round(.11 / enc.meta.scale), forward = Math.round(.04 / enc.meta.scale);
+    // Turn the wheel inward around the same contact point as the paw views.
+    var angle = 7 * Math.PI / 180, c = Math.cos(angle), s = Math.sin(angle);
+    var x0 = .14 / enc.meta.scale, z0 = -.33 / enc.meta.scale;
     var right = Math.round(.16 / enc.meta.scale);
     enc.frames.forEach(function (frame) {
       var xyz = frame.xyz.slice();
       for (var i = 3 * enc.meta.wheel_start; i < xyz.length; i += 3) {
-        xyz[i] += right;
+        var x = xyz[i] - x0, z = xyz[i+2] - z0;
+        xyz[i] = Math.round(x0 + x*c + z*s + right);
         xyz[i+1] += lift;
-        xyz[i+2] += forward;
+        xyz[i+2] = Math.round(z0 - x*s + z*c + forward);
       }
       frame.xyz = xyz;
     });
