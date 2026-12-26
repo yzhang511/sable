@@ -24,7 +24,7 @@
   var CYCLE = 8;          // seconds per part until the visitor interacts (two loops of the clip)
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var dpr = Math.min(2, window.devicePixelRatio || 1);
-  var data, view, labels, ranks = [], clip, mouth, pawClips;
+  var data, view, labels, ranks = [], clip, mouth, pawClips, pawSlots;
   var part = 1, neuron = -1, hoverPart = -1, hoverNeuron = -1;
   var clock = 0, touched = false, cycleClock = 0;
   var spin = { yaw: 0.6, pitch: 0.3 };
@@ -281,6 +281,7 @@
       var next = frame + 1;
       if (next >= clip.frames.length || clip.frames[next].info.trial !== clip.frames[frame].info.trial) next = frame;
       view.setBlend(frame, next, t - frame);
+      blendPaws(frame, next, t - frame);
     } else {
       view.setFrame(frame, false);
     }
@@ -465,6 +466,85 @@
       meta: Object.assign({}, source.meta, { n_points: n, rig_start: start, wheel_start: start }) };
   }
 
+  // Pair equal-size spatial regions on consecutive paw surfaces. Repeated samples
+  // coincide at recorded frames, so changes in density don't erase the paw.
+  function matchRegions(a, b, left, right) {
+    if (left.length === 1) {
+      b.xyz.set(b.raw.subarray(3*right[0], 3*right[0]+3), 3*left[0]);
+      b.lum[left[0]] = b.light[right[0]];
+      return;
+    }
+    var axis = 0, widest = -1;
+    for (var d = 0; d < 3; d++) {
+      var lo = Infinity, hi = -Infinity;
+      for (var k = 0; k < left.length; k++) {
+        var v = a.xyz[3*left[k]+d];
+        lo = Math.min(lo, v); hi = Math.max(hi, v);
+      }
+      if (hi-lo > widest) { widest = hi-lo; axis = d; }
+    }
+    left.sort(function (i,j) { return a.xyz[3*i+axis] - a.xyz[3*j+axis]; });
+    right.sort(function (i,j) { return b.raw[3*i+axis] - b.raw[3*j+axis]; });
+    var mid = left.length >> 1;
+    matchRegions(a, b, left.slice(0, mid), right.slice(0, mid));
+    matchRegions(a, b, left.slice(mid), right.slice(mid));
+  }
+
+  function trackPaws(frames) {
+    var slots = [[], []];
+    labels.forEach(function (g,i) { if (g === 1 || g === 2) slots[g-1].push(i); });
+    for (var start = 0; start < frames.length; start = end) {
+      var end = start+1;
+      while (end < frames.length && frames[end].info.trial === frames[start].info.trial) end++;
+      var trial = frames.slice(start, end);
+      slots.forEach(function (ids) {
+        var samples = trial.map(function (f) { return ids.filter(function (i) { return f.lum[i] >= 16; }); });
+        var count = Math.max.apply(null, samples.map(function (s) { return s.length; }));
+        var active = ids.slice(0, count);
+        trial.forEach(function (f,k) {
+          var prev = trial[k-1], points = samples[k];
+          if (!points.length && !prev) return;
+          var dst = { xyz: f.xyz, lum: f.lum, raw: f.xyz.slice(), light: f.lum.slice() };
+          ids.forEach(function (i) { f.lum[i] = 0; });
+          // Two trials lack the final right-paw observation.
+          if (!points.length) {
+            active.forEach(function (i) {
+              f.xyz.set(prev.xyz.subarray(3*i, 3*i+3), 3*i);
+              f.lum[i] = prev.lum[i];
+            });
+            return;
+          }
+          var expanded = active.map(function (_,i) { return points[Math.floor(i*points.length/count)]; });
+          matchRegions(prev || f, dst, active.slice(), expanded);
+        });
+      });
+    }
+    return slots[0].concat(slots[1]);
+  }
+
+  // Matched samples can travel farther than the generic depth cutoff. Use
+  // monotone cubic interpolation so turns slow down without overshooting.
+  function slope(a,b) { return a*b > 0 ? 2*a*b/(a+b) : 0; }
+  function blendPaws(k, next, t) {
+    if (k === next) return;
+    var frames = view.data.frames, a = frames[k], b = frames[next];
+    var prev = frames[k-1], after = frames[next+1], u = 1-t;
+    if (prev && prev.info.trial !== a.info.trial) prev = null;
+    if (after && after.info.trial !== b.info.trial) after = null;
+    for (var m = 0; m < pawSlots.length; m++) {
+      var i = pawSlots[m];
+      if (a.lum[i] < 16 || b.lum[i] < 16) continue;
+      view.fade[i] = 1;
+      view.lum[i] = Math.round(a.lum[i]*u + b.lum[i]*t);
+      for (var j = 3*i; j < 3*i+3; j++) {
+        var delta = b.xyz[j]-a.xyz[j];
+        var p = prev ? slope(a.xyz[j]-prev.xyz[j], delta) : delta;
+        var q = after ? slope(delta, after.xyz[j]-b.xyz[j]) : 0;
+        view.cur[j] = (a.xyz[j] + t*t*(3-2*t)*delta + t*u*(u*p-t*q))*view.data.meta.scale;
+      }
+    }
+  }
+
   function start() {
     Promise.all([json('static/data/body_tuning.json?v=3'), json('static/data/teaser_video.json?v=16').then(Cloud.loadSession), json('static/data/enc-mouth.json?v=9').then(Cloud.loadSession)]).then(function (res) {
       data = res[0]; clip = res[1]; mouth = res[2];
@@ -476,6 +556,7 @@
       labels = b64(data.cloud_labels);
       if (labels.length !== clip.meta.rig_start) throw new Error('Body part labels do not match the cloud');
       var source = refinePaws(clip);
+      pawSlots = trackPaws(source.frames);
       pawClips = [turnWheel(source, 0), turnWheel(source, 1)];
       data.parts.forEach(function (_, j) {
         ranks[j] = data.group.map(function (g, i) { return i; }).filter(function (i) { return data.group[i] === j; })
